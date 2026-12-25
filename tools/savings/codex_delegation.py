@@ -16,12 +16,12 @@ HERE = Path(__file__).resolve().parent
 SOL, LUNA = 'gpt-6.1-sol', 'gpt-6-luna'
 
 
-def rollout_usage(paths, arm):
+def rollout_usage(paths, arm, provider='openai'):
     sessions = []
     for path in paths:
         rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
         meta = [r['payload'] for r in rows if r.get('type') == 'session_meta']
-        if not meta or meta[0].get('model_provider') != 'openai':
+        if not meta or meta[0].get('model_provider') != provider:
             raise ValueError('Missing direct session, context or usage')
         # Child rollouts can include copied parent metadata and contexts.
         records = [r['payload'] for r in rows if r.get('type') == 'token_usage_record'

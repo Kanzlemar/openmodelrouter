@@ -1,5 +1,10 @@
 import json
+import http.server
+import os
+import shutil
+import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -7,6 +12,55 @@ from tools.savings import codex_delegation as bench
 
 
 class DirectUsageTests(unittest.TestCase):
+    def test_custom_provider_is_explicit(self):
+        rows = [
+            {'type': 'session_meta', 'payload': {'id': 'p', 'source': 'exec', 'model_provider': 'probe'}},
+            {'type': 'turn_context', 'payload': {'turn_id': 't', 'model': bench.SOL}},
+            {'type': 'token_usage_record', 'payload': {'thread_id': 'p', 'turn_id': 't', 'thread_token_usage': {
+                'input_tokens': 100, 'cached_input_tokens': 0, 'cache_write_input_tokens': 0,
+                'output_tokens': 10, 'total_tokens': 110}}},
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'rollout.jsonl'
+            path.write_text('\n'.join(map(json.dumps, rows)))
+            with self.assertRaises(ValueError):
+                bench.rollout_usage([path], 'sol')
+            self.assertEqual(bench.rollout_usage([path], 'sol', provider='probe')['child_sessions'], 0)
+
+    @unittest.skipUnless(shutil.which('codex'), 'Codex CLI not installed')
+    def test_codex_custom_provider_uses_only_dummy_local_auth(self):
+        requests = []
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get('Content-Length', 0)))
+                requests.append((self.path, self.headers.get('Authorization')))
+                self.send_response(401)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+            def log_message(self, *args):
+                pass
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                Path(d, 'config.toml').write_text(
+                    'model_provider="probe"\n[model_providers.probe]\nname="probe"\n'
+                    f'base_url="http://127.0.0.1:{server.server_port}/v1"\n'
+                    'wire_api="responses"\nenv_key="PROBE_KEY"\nrequest_max_retries=0\nstream_max_retries=0\n')
+                env = {'PATH': os.environ['PATH'], 'HOME': d, 'CODEX_HOME': d,
+                       'PROBE_KEY': 'offline-dummy', 'NO_PROXY': '*'}
+                proc = subprocess.run([shutil.which('codex'), 'exec', '--skip-git-repo-check', '--json',
+                                       '-m', bench.SOL, 'offline probe'], cwd=d, env=env,
+                                      stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertEqual(requests, [('/v1/responses', 'Bearer offline-dummy')])
+            self.assertIn(b'401 Unauthorized', proc.stdout)
+        finally:
+            server.shutdown()
+            thread.join()
+            server.server_close()
+
     def test_rollout_child_usage_and_unexpected_child(self):
         def session(ident, source, model):
             return [{'type': 'session_meta', 'payload': {'id': ident, 'source': source, 'model_provider': 'openai'}},
