@@ -172,6 +172,7 @@ def trial(root, task, group, image, arm, series, port, timeout, wrapper, direct=
         receipts = [r for r in c.read_rows(root / f'receipts-{arm}.jsonl') if r.get('session') == session] if not direct else []
         if direct and data:
             row.update({k: data[k] for k in ('reader_check', 'usd', 'usd_by_model', 'requests_by_model', 'child_requests', 'delegations', 'reader_delegations', 'tokens_by_model')})
+            row['reader_deviations'] = data.get('reader_deviations', 0)
         if (direct and (not data or agent != 'exit 0')) or (not direct and (not receipts or (data.get('is_error') and data.get('api_error_status') is not None))):
             row.update(passed=None, verdict_error='api error or missing receipt')
         else:

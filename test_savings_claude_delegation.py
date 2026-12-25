@@ -23,6 +23,16 @@ def result(model, main_input, child_input, main_output=0, child_output=0):
 
 
 class DelegationTests(unittest.TestCase):
+    def test_sonnet_solo_does_not_require_reader(self):
+        main = event('claude-sonnet-5-6', 'a', None)
+        done = result('claude-sonnet-5-6', 1, 0)
+        del done['modelUsage'][d.HAIKU]
+        data = d.telemetry([main, done], 'sonnet-solo')
+        self.assertEqual(data['child_requests'], 0)
+        command = d.claude_command('sonnet-solo', 'issue')
+        self.assertNotIn('--agents', command)
+        self.assertNotIn('Agent', command[command.index('--tools') + 1])
+
     def test_pilot_selects_only_exact_published_task(self):
         with tempfile.TemporaryDirectory() as tmp:
             name = next(iter(d.tasks()))
@@ -30,6 +40,13 @@ class DelegationTests(unittest.TestCase):
             with patch.object(sys, 'argv', args), patch.object(d.b, 'run', return_value=0) as run:
                 self.assertEqual(d.main(), 0)
                 self.assertEqual(run.call_args.args[0].tasks.read_text(), f'{name}\t{d.tasks()[name]}\n')
+
+    def test_full_series_uses_all_tasks_and_three_arms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(sys, 'argv', ['bench', 'run', tmp, '--dataset', tmp]), patch.object(d.b, 'run', return_value=0) as run:
+                self.assertEqual(d.main(), 0)
+                self.assertEqual(len(run.call_args.args[0].tasks.read_text().splitlines()), 15)
+                self.assertEqual(run.call_args.args[0].arms, 'opus,sonnet,sonnet-solo')
 
     def test_exact_published_tasks(self):
         published = json.loads((d.b.HERE / 'results-claude-hard-2026-12-22.json').read_text())['tasks']
@@ -47,15 +64,17 @@ class DelegationTests(unittest.TestCase):
         self.assertAlmostEqual(actual['usd'], 4.5)
         self.assertEqual(actual['child_requests'], 1)
 
-    def test_reader_bash_validity_rejects_reproduction_writes(self):
+    def test_reader_bash_and_disallowed_tools_are_counted_not_rejected(self):
         main = event('claude-opus-5-6', 'a', None)
         main['message']['content'] = [{'type': 'tool_use', 'name': 'Agent', 'id': 't', 'input': {'subagent_type': 'reader'}}]
         child = event(d.HAIKU, 'b', 't')
         child['message']['content'] = [{'type': 'tool_use', 'name': 'Bash', 'input': {'command': 'cat > /tmp/repro.py << EOF\nprint(1)\nEOF'}}]
-        with self.assertRaisesRegex(ValueError, 'reader'):
-            d.telemetry([main, child, result('claude-opus-5-6', 1, 1)], 'opus')
+        events = [main, child, result('claude-opus-5-6', 1, 1)]
+        self.assertEqual(d.telemetry(events, 'opus')['reader_deviations'], 0)
+        child['message']['content'].append({'type': 'tool_use', 'name': 'Write', 'id': 'w', 'input': {}})
+        self.assertEqual(d.telemetry(events, 'opus')['reader_deviations'], 1)
 
-    def test_existing_pytest_allowed_but_shell_and_other_tools_rejected(self):
+    def test_shell_allowed_and_other_tools_counted(self):
         main = event('claude-opus-5-6', 'a', None)
         main['message']['content'] = [{'type': 'tool_use', 'name': 'Agent', 'id': 't', 'input': {'subagent_type': 'reader'}}]
         child = event(d.HAIKU, 'b', 't')
@@ -67,11 +86,9 @@ class DelegationTests(unittest.TestCase):
                         'PYTHONDONTWRITEBYTECODE=1 pytest -p no:cacheprovider /tmp/repro.py',
                         'PYTHONDONTWRITEBYTECODE=1 pytest -p no:cacheprovider tests/../x.py'):
             block['input']['command'] = command
-            with self.assertRaisesRegex(ValueError, 'reader'):
-                d.telemetry(events, 'opus')
+            self.assertEqual(d.telemetry(events, 'opus')['reader_deviations'], 0)
         block['name'] = 'Write'
-        with self.assertRaisesRegex(ValueError, 'reader'):
-            d.telemetry(events, 'opus')
+        self.assertEqual(d.telemetry(events, 'opus')['reader_deviations'], 1)
 
     def test_refuses_unattributed_child(self):
         with self.assertRaisesRegex(ValueError, 'reader'):
@@ -123,6 +140,29 @@ class DelegationTests(unittest.TestCase):
                 gateway.assert_not_called()
                 trial.assert_not_called()
 
+    def test_resume_skips_completed_and_runs_missing_arms_directly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tasklist = root / 'tasks.txt'
+            tasklist.write_text('example\teasy\n')
+            env = root / 'example' / 'environment'
+            env.mkdir(parents=True)
+            (env / 'Dockerfile').write_text('FROM base\n')
+            (root / 'runs.jsonl').write_text(json.dumps({'task': 'example', 'series': 1, 'arm': 'opus', 'passed': True}) + '\n')
+            args = SimpleNamespace(runs=root, tasks=tasklist, arms='opus,sonnet,sonnet-solo', dataset=root,
+                                   min_free_gb=20, stop_at=92, parallel=1, series=1, timeout=1)
+            def fake_trial(root, task, group, image, arm, series, port, timeout, wrapper, direct):
+                return {'task': task.name, 'arm': arm, 'series': series, 'passed': True}
+            with patch.object(d.b, 'docker', return_value=SimpleNamespace(stdout='/')), \
+                 patch.object(d.b.shutil, 'disk_usage', return_value=SimpleNamespace(free=100 * 2**30)), \
+                 patch.object(d.b, 'quota', return_value=10), \
+                 patch.object(d.b.subprocess, 'run', return_value=SimpleNamespace(returncode=1)), \
+                 patch.object(d.b.c, 'start_gateway') as gateway, \
+                 patch.object(d.b, 'trial', side_effect=fake_trial) as trial:
+                self.assertEqual(d.b.run(args, direct=d), 0)
+                self.assertEqual({call.args[4] for call in trial.call_args_list}, {'sonnet', 'sonnet-solo'})
+                gateway.assert_not_called()
+
     def test_report_excludes_incomplete_and_strips_private_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -137,7 +177,7 @@ class DelegationTests(unittest.TestCase):
             (root / 'runs.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in rows))
             report = d.report(root)
             self.assertEqual(report['paired_cells'], 1)
-            self.assertEqual(report['reader_read_only'], 'observed tool calls restricted; test side effects not verified')
+            self.assertEqual(report['reader_read_only'], 'Bash writes and test side effects not verified')
             self.assertEqual(report['excluded_cells'], [{'task': name, 'series': 2}])
             self.assertEqual(report['arms']['opus']['requests_by_model'][d.HAIKU], 2)
             self.assertNotIn('private', json.dumps(report))
