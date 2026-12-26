@@ -11,12 +11,15 @@ Un point d'entrée local qui choisit, pour chaque requête, le bon modèle parmi
 - **Routage mixte abonnement + local** : avec `omr/economy`, le décideur s1d1 envoie les messages simples au modèle local et les difficiles à l'abonnement, dans la même session Codex ; les appels d'outil restent sur leur modèle (`docs/codex-desktop.md`).
 - **Agents vérifiés** : Codex, Claude Code, Hermes, OpenCode et Goose passent les trois modes dans Harbor (`docs/harbor.md`). Aider ne résout pas la tâche d'essai ; gemini-cli n'est pas supporté (API Google seulement).
 - **Hermes** : les trois modes dans son sélecteur de modèles, vérifiables avec `python3 -B tools/hermes_omr.py check` (`USE-WITH-HERMES.md`).
+- **Prototype OMR v2 pour Hermes** (`omr_v2/` + plugin natif `integrations/hermes-omr-v2/`, `docs/omr-v2-hermes.md`) : tampon pré-injection SQLite FTS5 (`transform_tool_result` + outil `omr_buffer_query`) et `DelegationProvider` natif (`delegation.backend: omr_v2`) sans casser le cache du modèle frontier.
+- **Miroir Docker Hermes** (`bench/hermes-mirror/`, `results/hermes-mirror/`) : sur 3 conversations longues de 12 tours (`colis`, Opus 5.6 effort `medium`), `baseline` réussit 3/3 (36/36 tours) pour 2,3525 $ (pic 93 358 tokens) ; OMR v2 garde 3/3 pour 1,1328 $ (-51,8 %, pic 30 011 tokens) en mode `balanced` et 1,0682 $ (-54,6 %, pic 31 167 tokens, 7 requêtes Haiku) en mode `proactive` (`docs/omr-v2-hermes.md`).
 - **Page OMR dans Hermes** : le plugin `integrations/hermes-omr-decide` ajoute une page au dashboard et à l'app Desktop (demandes, coût face à Opus, latence, erreurs, décisions) et règle les modèles, les efforts et les seuils, avec annulation. Sources et API : `integrations/hermes-omr-decide/PANEL.md`.
 - **Site** : la section benchmarks de https://open-model-router.vercel.app/ montre Terminal-Bench (GPT), puis les mesures Claude du 22/12 (SWE-bench) et du 23/12 (Claude direct contre OMR).
 - **Coût en $** : `omr_langfuse.py` exporte les reçus vers Langfuse et compare au prix d'un modèle de référence (`LANGFUSE.md`).
 - **Cache Codex via le moteur** : la session du client est relayée jusqu'au backend Codex ; médiane 97 % du contexte relu en cache par tour, comme en direct (`docs/native-codex-responses.md`). Le pont pi-ai ne transmet pas l'en-tête `version` Codex figé du SDK ; cela ne vérifie ni l'accès du compte ni la disponibilité d'un modèle.
 
 ## 3. Ce que disent les mesures (`docs/savings.md`)
+- Tous les essais sont dans `results/`, une ligne par essai (`results/README.md`, format dans `docs/results-format.md`). La CI valide le format et recalcule les totaux publiés.
 - 11 vraies demandes de développement, 2 séries : `gpt-6.1-sol` seul 2,57 $ par série, OMR 0,54 $, même qualité mesurée.
 - Conversations de 7 messages sur SWE-bench (16 tâches × 2) : Sol partout 31/32 pour 8,78 $, OMR 27/32 pour 1,79 $, Terra partout 26/32 pour 2,90 $.
 - Modèles Claude (20 tâches courtes × 2, Claude Code) : Opus partout 2,42 $ par série, OMR 1,19 $, tout résolu. OMR a toujours pris Sonnet ; Haiku partout résout aussi tout, pour 0,08 $.
