@@ -103,7 +103,8 @@ Les tâches changent d'une campagne à l'autre : ce tableau décrit les données
 | [2026-11-23 · tiers](swebench/2026-11-23__tiers/) | SWE-bench Verified par niveau de difficulté : Luna, Terra, Sol | `luna`, `terra`, `sol` | 486 (450) |
 | [2026-11-25 · sol-terra-delegation](swebench/2026-11-25__sol-terra-delegation/) | SWE-bench Verified : Sol délègue ses tours d’outil à Terra | `sol-terra` | 16 (16) |
 | [2026-12-22 · claude-hard](swebench/2026-12-22__claude-hard/) | Modèles Claude sur 15 tâches SWE-bench : Haiku partout, Opus partout ou OMR | `haiku`, `opus`, `omr` | 45 (45) |
-| [2026-12-25 · claude-reader-delegation](swebench/2026-12-25__claude-reader-delegation/) | Claude Code : déléguer la lecture à un reader Haiku | `opus`, `sonnet`, `sonnet-solo` | 45 (43) |
+| [2026-12-25 · claude-reader-delegation](swebench/2026-12-25__claude-reader-delegation/) | Claude Code : déléguer la lecture à un reader Haiku | `opus`, `sonnet`, `sonnet-solo` | 45 (45) |
+| [2026-12-26 · codex-reader-delegation](swebench/2026-12-26__codex-reader-delegation/) | Codex : Sol seul ou avec un reader Luna | `sol`, `sol-luna` | 30 (30) |
 
 ### Terminal-Bench 2.0
 

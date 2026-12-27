@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "benchmark": "swebench",
+  "campaign": "codex-reader-delegation",
+  "date": "2026-12-26",
+  "title": "Codex : déléguer la lecture à un reader Luna",
+  "question": "Un reader Luna aide-t-il Sol à résoudre les tâches pour moins cher ?",
+  "verdict": "Sur 15 tâches, Sol seul résout 14 tâches et Sol avec Luna 15, avec un coût mesuré plus élevé ; une seule série et quatre requêtes sans usage limitent la conclusion.",
+  "method": "Codex CLI sur SWE-bench Verified, un essai par tâche et par bras, Sol medium avec ou sans reader Luna low ; relais vers l'abonnement Codex sans routage OMR. Le reader doit enquêter et lancer des tests, le principal modifier les sources. Vérification du correctif par les tests SWE-bench dans un conteneur neuf.",
+  "limits": [
+    "Une série sur 15 tâches Python sélectionnées d'après des résultats GPT antérieurs : ni représentative du benchmark entier, ni preuve d'un gain de réussite.",
+    "Quatre requêtes du bras délégué sont sans usage et sans modèle observé : les coûts par modèle ne comprennent que les tokens mesurés et le coût complet de ce bras est inconnu.",
+    "Les écritures du reader via le shell et les effets de ses tests ne sont pas attribuables ; aucun appel apply_patch du reader détecté ne garantit la lecture seule.",
+    "Coûts estimés aux prix API et non factures ; durées d'agent hors vérification finale, indicatives."
+  ],
+  "missing": [
+    "Usage et modèle observé de quatre requêtes du bras sol-luna.",
+    "Attribution des écritures de fichiers via shell et des effets des tests aux readers."
+  ],
+  "task_set": {
+    "count": 15,
+    "source": "SWE-bench Verified",
+    "selection": "Les 15 tâches de la mesure Claude du 22/12, sélectionnées sur des résultats GPT antérieurs."
+  },
+  "arms": {
+    "sol": "gpt-6.1-sol medium seul, multi-agent désactivé.",
+    "sol-luna": "gpt-6.1-sol medium avec reader gpt-6-luna low."
+  },
+  "versions": {
+    "client": "Codex CLI 0.167.0",
+    "gateway": "Relais d'essai tools/savings/codex_harbor.py",
+    "harness": "Harbor ; tools/savings/codex_harbor.py",
+    "decider": null
+  },
+  "prices_usd_per_million": {
+    "gpt-6.1-sol": {"input": 2, "cache_read": 0.1, "cache_write": 2.5, "output": 10},
+    "gpt-6-luna": {"input": 0.1, "cache_read": 0.01, "cache_write": 0.125, "output": 0.5}
+  },
+  "cost_source": "Usage des réponses du relais, tarifé hors ligne avec tools/savings/codex-prices.json ; les requêtes sans usage sont omises.",
+  "quota": null,
+  "details_fields": {
+    "delegations": "Sessions enfant repérées dans les traces Codex.",
+    "child_requests": "Requêtes associées aux sessions enfant repérées.",
+    "reader_deviations": "Appels du reader contenant apply_patch ; les écritures shell ne sont pas détectées.",
+    "network_commands": "Appels shell ou exec dont le texte correspond aux motifs de commande réseau du rapport."
+  },
+  "published": [
+    {
+      "doc": "docs/savings.md",
+      "text": "| Sol seul | 14/15 | 1,2096204 $ | 0 $ | 0 | 0 | 64,0 s | 90,3 s |",
+      "where": {"arm": "sol"},
+      "view": "final",
+      "values": {"trials": "15", "solved": "14", "usd:gpt-6.1-sol": "1.2096204", "usd:gpt-6-luna": "0", "requests:gpt-6-luna": "0", "seconds_median": "64.0", "seconds_mean": "90.3"}
+    },
+    {
+      "doc": "docs/savings.md",
+      "text": "| Sol → Luna | 15/15 | 1,8713648 $ | 0,15055921 $ | 26 | 305 | 122,0 s | 133,5 s |",
+      "where": {"arm": "sol-luna"},
+      "view": "final",
+      "values": {"trials": "15", "solved": "15", "usd:gpt-6.1-sol": "1.8713648", "usd:gpt-6-luna": "0.15055921", "requests:gpt-6-luna": "305", "seconds_median": "122.0", "seconds_mean": "133.5"}
+    }
+  ]
+}
