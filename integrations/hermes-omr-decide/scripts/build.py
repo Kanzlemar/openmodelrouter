@@ -80,6 +80,7 @@ import * as React from 'react';
 """
     v2_page = (swap(read(src / 'base.js'), "const API = '/api/plugins/omr-decide/';", "const API = '/api/plugins/omr-v2/';")
                + cut('overview.js', '  const plural =', '\n') + cut('settings.js', 'function SetSwitch(', '\n}\n')
+               + cut('charts.js', '  function axisTicks(', '\n  }\n')
                + read(V2 / 'src/page.js'))
     v2_css = f'/* {V2_NOTE} */\n' + css + '\n' + read(V2 / 'src/style.css')
     return {

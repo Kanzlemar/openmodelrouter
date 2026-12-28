@@ -21,19 +21,25 @@ Results of `terminal`, `execute_code` and `search_files` from 2,500 characters (
 
 ## OMR tab (`/omr-v2`)
 
-A switch and, over 24 hours and 7 days: buffered results, tokens avoided, estimated cost avoided, and how often the model read more. The switch writes `plugins.entries.omr-v2.settings.buffer_enabled`, which is read at every tool call: no restart. Off, tool results are unchanged, and earlier buffers stay readable. This tab is separate from the one of `hermes-omr-decide` (`/omr`); neither plugin needs the other.
+The tokens avoided per day, stacked by project, with a toggle to the estimated cost. Above the chart: the period (today, 7, 14 or 30 days, or two dates), the switch and four figures. Below it: one row per project; a click filters the whole page. Dragging across the chart selects a period. The address keeps the period, the project and the metric.
 
-API, mounted at `/api/plugins/omr-v2/`: `GET /buffer` and `POST /buffer` with `{"enabled": bool}`, both answering
+The switch writes `plugins.entries.omr-v2.settings.buffer_enabled`, which is read at every tool call: no restart. Off, tool results are unchanged, and earlier buffers stay readable. This tab is separate from the one of `hermes-omr-decide` (`/omr`); neither plugin needs the other.
+
+API, mounted at `/api/plugins/omr-v2/`: `POST /buffer` with `{"enabled": bool}`, and `GET /buffer?days=7` or `GET /buffer?start=2026-01-05&end=2026-01-12` (up to 366 days, both ends included), answering
 
 ```json
-{"enabled": true, "since": "ISO|null", "periods": {"day": {"buffered": 12, "queries": 3, "tokens_avoided": 81234, "cost_avoided_usd": 0.41, "unpriced": 0}, "week": {}}}
+{"enabled": true, "since": "ISO|null", "today": "2026-01-12", "dates": ["2026-01-12"],
+ "total": {"buffered": 12, "queries": 3, "tokens_avoided": 81234, "cost_avoided_usd": 0.41, "unpriced": 0},
+ "daily": [{}], "projects": [{"id": "p_1", "name": "Atelier", "total": {}, "daily": [{}]}]}
 ```
 
-A period without any row has only `null` figures, shown as « non mesuré ». Tokens avoided = (size before − size after − text read again) / 4. Cost = those tokens written once to the cache at the API price of the session's model; later cache reads and the extra calls are not counted.
+`daily` has one entry per date, in the local time of the Hermes host. A day without any row is `null`, drawn as a hatched gap, never 0. A project is the one of the chat (`sessions.project_id`); chats without a known project share the entry whose `id` is `null`. Projects add up to `total`. A chat deleted from Hermes keeps its tokens but loses its project and its price.
+
+Tokens avoided = (size before − size after − text read again) / 4. Cost = those tokens written once to the cache at the API price of the session's model; later cache reads and the extra calls are not counted.
 
 ## Data
 
-`<HERMES_HOME>/plugin-data/omr-v2/buffers.sqlite3`, mode 0600, never sent anywhere. It holds the buffered texts for 30 days, and a `journal` table with counters only: time, session id, tool, sizes. The price lookup is Hermes' own.
+`<HERMES_HOME>/plugin-data/omr-v2/buffers.sqlite3`, mode 0600, never sent anywhere. It holds the buffered texts for 30 days, and a `journal` table with counters only, which is not purged: time, session id, tool, sizes. The price lookup is Hermes' own.
 
 ## Interface
 

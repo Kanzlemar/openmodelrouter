@@ -16,6 +16,8 @@ OMR v2 abandonne le changement de modèle au fil de la conversation principale (
 
 ## 2. Confirmation du 28/12 : version 0.2.1, 3 séries, un vrai dépôt
 
+La 0.3.0, sortie pendant la mesure, ne change que l'onglet : le code de mise de côté est identique.
+
 **Le gain tient sur les conversations inventées (-45 %) et se réduit sur le vrai dépôt (-14 %).** Les 24 conversations réussissent tous leurs tours (300/300), correctifs jugés par tests cachés compris.
 
 Conditions : Hermes v1.1.1, `claude-opus-5-6[1m]` en effort `medium`, bras `baseline` et `buffer-only` (mise de côté seule, délégation OMR désactivée), alternés. Données : `results/hermes-mirror/2026-12-28__buffer-confirm/`.
