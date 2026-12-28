@@ -9,7 +9,7 @@
 .omr-set-custom { display: flex; align-items: center; padding: 8px 14px; border-radius: 7px; background: var(--omr-picked); box-shadow: inset 0 0 0 1.5px var(--omr-accent); font-weight: 600; }
 .omr-root .omr-set-switch { display: flex; align-items: center; gap: 12px; padding: 4px 0; border: 0; background: transparent; font-weight: 600; text-align: left; }
 .omr-set-track { display: inline-flex; flex: none; width: 44px; height: 26px; padding: 3px; border-radius: 20px; background: var(--omr-soft); }
-.omr-set-track span { width: 20px; height: 20px; border-radius: 50%; background: var(--omr-card); transition: transform .15s ease; }
+.omr-set-track span { width: 20px; height: 20px; border-radius: 50%; background: var(--omr-bg); transition: transform .15s ease; }
 .omr-set-switch[aria-checked=true] .omr-set-track { background: var(--omr-accent); }
 .omr-set-switch[aria-checked=true] .omr-set-track span { transform: translateX(18px); }
 .omr-set-levels { margin: 18px 0; border-block: 1px solid var(--omr-line); }

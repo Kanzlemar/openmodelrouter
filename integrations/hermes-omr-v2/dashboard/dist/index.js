@@ -26,7 +26,8 @@
   }
   function number(value, digits = 2) {
     if (value == null || !Number.isFinite(Number(value))) return 'non mesuré';
-    return new Intl.NumberFormat('fr-FR', {maximumFractionDigits:digits}).format(value);
+    // The app's font draws the narrow space with no width: 1 024 would read 1024.
+    return new Intl.NumberFormat('fr-FR', {maximumFractionDigits:digits}).format(value).replace(/\u202f/g, '\u00a0');
   }
   function compact(value) {
     if (value == null) return 'non mesuré';
@@ -332,7 +333,7 @@ function SetSwitch({ label, checked, onChange, disabled }) {
     const writes = useRef(0);
     const names = useRef({});
     const query = view.start ? 'start='+view.start+'&end='+view.end : 'days='+view.days;
-    const go = (patch,replace) => { const next = {...readPage(),...patch}; writePage(next,replace); setView(next); };
+    const go = (patch,replace) => { const next = {...view,...patch}; writePage(next,replace); setView(next); };
     useEffect(() => {
       const restore = () => { if (!desktop || location.hash.startsWith('#/omr-v2')) setView(readPage()); };
       addEventListener('popstate',restore); addEventListener('hashchange',restore);

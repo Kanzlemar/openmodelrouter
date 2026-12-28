@@ -223,7 +223,7 @@
 .omr-set-custom { display: flex; align-items: center; padding: 8px 14px; border-radius: 7px; background: var(--omr-picked); box-shadow: inset 0 0 0 1.5px var(--omr-accent); font-weight: 600; }
 .omr-root .omr-set-switch { display: flex; align-items: center; gap: 12px; padding: 4px 0; border: 0; background: transparent; font-weight: 600; text-align: left; }
 .omr-set-track { display: inline-flex; flex: none; width: 44px; height: 26px; padding: 3px; border-radius: 20px; background: var(--omr-soft); }
-.omr-set-track span { width: 20px; height: 20px; border-radius: 50%; background: var(--omr-card); transition: transform .15s ease; }
+.omr-set-track span { width: 20px; height: 20px; border-radius: 50%; background: var(--omr-bg); transition: transform .15s ease; }
 .omr-set-switch[aria-checked=true] .omr-set-track { background: var(--omr-accent); }
 .omr-set-switch[aria-checked=true] .omr-set-track span { transform: translateX(18px); }
 .omr-set-levels { margin: 18px 0; border-block: 1px solid var(--omr-line); }
@@ -277,7 +277,7 @@
 .omr-set-block > input { display: block; max-width: 520px; }
 .omr-set-block > .omr-set-muted { display: block; }
 
-/* OMR tab of omr-v2: header, four figures, the daily chart, the project table. */
+/* OMR tab of omr-v2: header, four figures, the daily chart, the project table. In the app --omr-card is a 5 % veil: what must hide something uses --omr-bg. */
 .omr-root.omr-v2 { --omr-v2-card: var(--portal-radius-settings-card, var(--radius-xl, 10px)); --omr-v2-control: var(--portal-radius-control, var(--radius-sm, 8px)); }
 .omr-v2.omr-root :is(button, select, input), .omr-v2 .omr-segments, .omr-v2 .omr-notice { border-radius: var(--omr-v2-control); }
 
@@ -307,19 +307,19 @@
 .omr-v2-grid { position: absolute; right: 0; left: 0; border-bottom: 1px solid color-mix(in srgb, var(--omr-line) 55%, transparent); }
 .omr-v2-zero { border-color: var(--omr-soft); }
 .omr-v2-day { position: absolute; top: 0; bottom: 0; }
-.omr-v2-segment { position: absolute; right: 0; left: 0; width: min(64%, 88px); min-height: 2px; margin-inline: auto; border-bottom: 1px solid var(--omr-card); }
-.omr-v2-below { border-top: 1px solid var(--omr-card); border-bottom: 0; }
+.omr-v2-segment { position: absolute; right: 0; left: 0; width: min(64%, 88px); min-height: 2px; margin-inline: auto; border-bottom: 1px solid var(--omr-bg); }
+.omr-v2-below { border-top: 1px solid var(--omr-bg); border-bottom: 0; }
 .omr-v2-today { opacity: .5; }
 .omr-v2-hover, .omr-v2-brush { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--omr-accent) 14%, transparent); pointer-events: none; }
 .omr-v2-brush { border-inline: 2px solid var(--omr-accent); }
-.omr-v2-dim { position: absolute; z-index: 1; top: 0; bottom: 0; background: color-mix(in srgb, var(--omr-card) 65%, transparent); pointer-events: none; }
-.omr-v2-tag { position: absolute; z-index: 2; bottom: calc(100% + 6px); padding: 2px 8px; border: 1px solid var(--omr-line); border-radius: var(--omr-v2-control); background: var(--omr-card); font-size: 12px; white-space: nowrap; pointer-events: none; }
+.omr-v2-dim { position: absolute; z-index: 1; top: 0; bottom: 0; background: color-mix(in srgb, var(--omr-bg) 65%, transparent); pointer-events: none; }
+.omr-v2-tag { position: absolute; z-index: 2; bottom: calc(100% + 6px); padding: 2px 8px; border: 1px solid var(--omr-line); border-radius: var(--omr-v2-control); background: var(--omr-bg); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .omr-v2-gap { position: absolute; top: 0; bottom: 0; left: 0; display: flex; justify-content: center; align-items: center; container-type: inline-size; pointer-events: none; }
-.omr-v2-gap span { padding: 4px 8px; background: var(--omr-card); color: var(--omr-soft); font-size: 12px; text-align: center; }
+.omr-v2-gap span { padding: 4px 8px; background: var(--omr-bg); color: var(--omr-soft); font-size: 12px; text-align: center; }
 @container (max-width: 100px) { .omr-v2-gap span { display: none; } }
 .omr-v2-x { position: relative; grid-column: 2; height: 18px; margin-top: 8px; color: var(--omr-soft); font-size: 12px; }
 .omr-v2-x span { position: absolute; white-space: nowrap; }
-.omr-v2-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 218px), 1fr)); gap: 6px 16px; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--omr-line); list-style: none; font-size: 13px; }
+.omr-v2-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--omr-line); list-style: none; font-size: 13px; }
 .omr-v2-legend li { display: flex; align-items: center; gap: 8px; }
 .omr-v2-legend span { overflow-wrap: anywhere; }
 /* Reserved: nothing moves when the value goes from the period to one day. */
@@ -363,12 +363,13 @@
   /* The buttons of the form share their line with the switch. */
   .omr-v2-range { display: contents; }
   .omr-v2-range label { flex: 1 1 130px; }
-  .omr-root.omr-v2 .omr-v2-range input { flex: 1; width: 100%; }
+  .omr-root.omr-v2 .omr-v2-range input { flex: 1; width: 100%; padding-inline: 6px; font-size: 14px; }
   .omr-v2-chart { padding: 12px; }
   .omr-v2-chart header h2 { width: 100%; }
   .omr-v2-readout { flex: 1; }
   .omr-v2-body { grid-template-rows: 260px auto; }
   .omr-v2-segment { width: 82%; }
+  .omr-v2-legend li { width: 100%; }
   .omr-v2-legend span { flex: 1; }
   .omr-v2-legend b { text-align: right; }
   .omr-v2-loading .omr-v2-ghost-chart { height: 540px; }

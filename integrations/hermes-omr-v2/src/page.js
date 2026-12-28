@@ -215,7 +215,7 @@
     const writes = useRef(0);
     const names = useRef({});
     const query = view.start ? 'start='+view.start+'&end='+view.end : 'days='+view.days;
-    const go = (patch,replace) => { const next = {...readPage(),...patch}; writePage(next,replace); setView(next); };
+    const go = (patch,replace) => { const next = {...view,...patch}; writePage(next,replace); setView(next); };
     useEffect(() => {
       const restore = () => { if (!desktop || location.hash.startsWith('#/omr-v2')) setView(readPage()); };
       addEventListener('popstate',restore); addEventListener('hashchange',restore);
