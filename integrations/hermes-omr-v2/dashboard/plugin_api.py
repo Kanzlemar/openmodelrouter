@@ -5,7 +5,7 @@ import sqlite3
 import time
 from collections import defaultdict
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, time as day_time, timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -20,8 +20,10 @@ class PanelRoute(APIRoute):
         async def wrapped(request):
             try:
                 return await handler(request)
-            except RequestValidationError:
-                raise HTTPException(422, detail={'code': 'invalid', 'message': 'La demande est invalide.'}) from None
+            except RequestValidationError as exc:
+                period = any(error.get('loc', ())[:1] == ('query',) and error.get('loc', (None, None))[1:2] in (('days',), ('start',), ('end',)) for error in exc.errors())
+                message = 'La période est invalide.' if period else 'La demande est invalide.'
+                raise HTTPException(422, detail={'code': 'invalid', 'message': message}) from None
         return wrapped
 
 
@@ -57,55 +59,87 @@ def _rate(model, cache):
     return cache[model]
 
 
-def _state():
+def _state(start, end, today, now):
     from hermes_constants import get_hermes_home
     from hermes_cli.config import load_config_readonly
     config = load_config_readonly()
     enabled = config.get('plugins', {}).get('entries', {}).get('omr-v2', {}).get('settings', {}).get('buffer_enabled') is not False
     home = Path(get_hermes_home())
+    dates = [start + timedelta(days=i) for i in range((end - start).days + 1)]
     empty = dict.fromkeys(('buffered', 'queries', 'tokens_avoided', 'cost_avoided_usd', 'unpriced'))
-    result = {'enabled': enabled, 'since': None, 'periods': {'day': empty.copy(), 'week': empty.copy()}}
+    result = {'enabled': enabled, 'since': None, 'today': today.isoformat(),
+              'dates': [d.isoformat() for d in dates], 'total': empty,
+              'daily': [None] * len(dates), 'projects': []}
     try:
         with closing(_open(home / 'plugin-data/omr-v2/buffers.sqlite3')) as db:
-            first = db.execute('SELECT MIN(ts) FROM journal').fetchone()[0]
-            now = time.time()
-            rows = db.execute('SELECT ts,kind,session_id,before_chars,after_chars FROM journal WHERE ts >= ? AND ts <= ?', (now - 7 * 86400, now)).fetchall()
+            first = db.execute('SELECT MIN(ts) FROM journal WHERE ts <= ?', (now,)).fetchone()[0]
+            lower = datetime.combine(start, day_time.min).timestamp()
+            upper = datetime.combine(end + timedelta(days=1), day_time.min).timestamp()
+            rows = db.execute('SELECT ts,kind,session_id,before_chars,after_chars FROM journal WHERE ts >= ? AND ts < ? AND ts <= ?', (lower, upper, now)).fetchall()
     except sqlite3.Error:
         return result
     if first is not None:
         result['since'] = datetime.fromtimestamp(first, timezone.utc).isoformat()
-    models = {}
+    if not rows:
+        return result
+    sessions, names = {}, {}
     try:
         with closing(_open(home / 'state.db')) as db:
             for session in {row[2] for row in rows}:
-                found = db.execute('SELECT model FROM sessions WHERE id=?', (session,)).fetchone()
+                found = db.execute('SELECT model,project_id FROM sessions WHERE id=?', (session,)).fetchone()
                 if found:
-                    models[session] = found[0]
+                    sessions[session] = found
     except sqlite3.Error:
-        models = {}
+        sessions = {}
+    try:
+        from hermes_cli.projects_db import projects_db_path
+        with closing(_open(projects_db_path(home))) as db:
+            names = dict(db.execute('SELECT id,name FROM projects'))
+    except sqlite3.Error:
+        pass
+    cells = defaultdict(lambda: defaultdict(lambda: [0, 0, 0]))
+    for ts, kind, session, before, after in rows:
+        model, project = sessions.get(session, (None, None))
+        project = project if project in names else None
+        values = cells[(datetime.fromtimestamp(ts).date(), project)][session]
+        if kind == 'buffered':
+            values[0] += before - after
+            values[1] += 1
+        elif kind == 'query':
+            values[0] -= after
+            values[2] += 1
     prices = {}
-    for key, seconds in (('day', 86400), ('week', 7 * 86400)):
-        period = [r for r in rows if r[0] >= now - seconds]
-        if not period:
-            continue
-        sessions = defaultdict(lambda: [0, 0])
-        for _, kind, session, before, after in period:
-            if kind == 'buffered':
-                sessions[session][0] += before - after
-                sessions[session][1] += 1
-            elif kind == 'query':
-                sessions[session][0] -= after
+    figures = {}
+    for key, cell in cells.items():
         costs, unpriced = [], 0
-        for session, (chars, count) in sessions.items():
-            rate = _rate(models.get(session), prices)
+        for session, (chars, buffered, _) in cell.items():
+            rate = _rate(sessions.get(session, (None, None))[0], prices)
             if rate is None:
-                unpriced += count
+                unpriced += buffered
             else:
                 costs.append(chars / 4 * rate / 1000000)
-        result['periods'][key] = {'buffered': sum(r[1] == 'buffered' for r in period),
-                                  'queries': sum(r[1] == 'query' for r in period),
-                                  'tokens_avoided': round(sum(v[0] for v in sessions.values()) / 4),
-                                  'cost_avoided_usd': sum(costs) if costs else None, 'unpriced': unpriced}
+        figures[key] = {'buffered': sum(v[1] for v in cell.values()),
+                        'queries': sum(v[2] for v in cell.values()),
+                        'tokens_avoided': round(sum(v[0] for v in cell.values()) / 4),
+                        'cost_avoided_usd': sum(costs) if costs else None, 'unpriced': unpriced}
+
+    def total(items):
+        items = [item for item in items if item is not None]
+        if not items:
+            return None
+        sums = {}
+        for key in empty:
+            values = [item[key] for item in items if item[key] is not None]
+            sums[key] = sum(values) if values else None
+        return sums
+
+    projects = {project for _, project in figures}
+    result['daily'] = [total(figures.get((day, project)) for project in projects) for day in dates]
+    result['total'] = total(result['daily'])
+    for project in projects:
+        daily = [figures.get((day, project)) for day in dates]
+        result['projects'].append({'id': project, 'name': names.get(project), 'total': total(daily), 'daily': daily})
+    result['projects'].sort(key=lambda project: project['total']['tokens_avoided'], reverse=True)
     return result
 
 
@@ -118,8 +152,17 @@ def _call(fn):
 
 
 @router.get('/buffer')
-def get_buffer():
-    return _call(_state)
+def get_buffer(days: int = 7, start: date | None = None, end: date | None = None):
+    now = time.time()
+    today = datetime.fromtimestamp(now).date()
+    if not 1 <= days <= 366 or (start is None) != (end is None):
+        raise HTTPException(422, detail={'code': 'invalid', 'message': 'La période est invalide.'})
+    if start is None:
+        end = today
+        start = today - timedelta(days=days - 1)
+    if start > end or end > today or (end - start).days >= 366:
+        raise HTTPException(422, detail={'code': 'invalid', 'message': 'La période est invalide.'})
+    return _call(lambda: _state(start, end, today, now))
 
 
 @router.post('/buffer')
@@ -127,5 +170,5 @@ def set_buffer(body: BufferBody):
     def save():
         from hermes_cli.plugins_state import save_plugin_setting
         save_plugin_setting('omr-v2', ('buffer_enabled',), body.enabled)
-        return _state()
+        return {'enabled': body.enabled}
     return _call(save)

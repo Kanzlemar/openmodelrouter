@@ -3,7 +3,7 @@
   "label": "OMR",
   "description": "Mettez de côté les gros résultats d’outils et suivez les tokens évités.",
   "icon": "Activity",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "tab": {"path": "/omr-v2", "position": "after:routage"},
   "entry": "dist/index.js",
   "css": "dist/style.css",

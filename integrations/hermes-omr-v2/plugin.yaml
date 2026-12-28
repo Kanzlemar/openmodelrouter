@@ -1,5 +1,5 @@
 name: omr-v2
-version: 0.2.1
+version: 0.3.0
 api_version: 1
 kind: standalone
 description: Buffer verbose tool results; optionally route delegated tasks.
