@@ -43,6 +43,18 @@ def run(argv, cwd, timeout, env=None):
         return 124, (e.stdout or b'').decode(errors='replace'), 'timeout'
 
 
+def usage_lines(calls, seen, wait=30, quiet=3):
+    """Lines of the usage record. The hook runs in the gateway service and can write after `hermes chat` returns."""
+    lines = calls.read_text().splitlines()
+    end, changed = time.monotonic() + wait, time.monotonic()
+    while time.monotonic() < end and (len(lines) <= seen or time.monotonic() - changed < quiet):
+        time.sleep(min(0.2, quiet))
+        fresh = calls.read_text().splitlines()
+        if len(fresh) != len(lines):
+            lines, changed = fresh, time.monotonic()
+    return lines
+
+
 def judge(turn, answer, repo, checks):
     """Missing expected strings and failed hidden tests. Empty list: the turn passes."""
     missing = [f'answer: {pattern}' for pattern in turn.get('expect', []) if not re.search(pattern, answer, re.I)]
@@ -97,7 +109,7 @@ def main():
         events = [json.loads(line) for line in out.splitlines() if line.startswith('{')]
         result = next((e for e in reversed(events) if e.get('type') == 'result'), {})
         session = result.get('session_id') or session
-        lines = calls.read_text().splitlines()
+        lines = usage_lines(calls, seen)
         failed = [redact(item, secrets) for item in judge(turn, result.get('text', ''), repo, job['checks'])]
         if code:
             failed.append(f'exit: {code}')

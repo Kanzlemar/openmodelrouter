@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "benchmark": "hermes-mirror",
+  "campaign": "buffer-confirm",
+  "date": "2026-12-28",
+  "title": "Mise de côté OMR v2 0.2.1 : 3 séries et un vrai dépôt",
+  "question": "Le gain de 52 % mesuré une fois sur la 0.1.0 tient-il avec la version 0.2.1, sur 3 séries et sur un vrai dépôt ?",
+  "verdict": "Confirmé sur les conversations inventées (-45 % de coût), réduit sur le vrai dépôt (-14 %), sans tour perdu (300/300).",
+  "method": "`bench/hermes-mirror/` sur Hermes v1.1.1, bras alternés, 3 séries de 4 conversations. `buffer-only` : plugin `integrations/hermes-omr-v2/` 0.2.1 ajouté par `overlay.py --mode buffer-only`. La conversation `tornado` et ses tests cachés ont été figés dans Git avant le premier essai compté. Vérification par motifs attendus et tests unitaires cachés ; métriques collectées par `bench-usage` sans texte.",
+  "limits": [
+    "3 conversations inventées et 1 sur un vrai dépôt, un seul modèle.",
+    "Coûts estimés aux tarifs publics de l'API Claude ; l'exécution réelle utilise un abonnement.",
+    "Machine chargée par d'autres travaux : les durées varient du simple au triple entre séries et ne permettent pas de conclure.",
+    "Une attente du relevé d'usage a été ajoutée au pilote après la panne de `baseline/routage/1` ; elle n'entre pas dans la durée mesurée et vaut pour les deux bras.",
+    "Les essais écartés (mise en route et panne du banc) restent dans `trials.jsonl`."
+  ],
+  "missing": [],
+  "task_set": {
+    "count": 4,
+    "source": "bench/hermes-mirror/conversations.json",
+    "selection": "Les 3 scénarios inventés du 25/12 (12 tours) et `tornado` (14 tours, dépôt public au commit `e2a0e32d`, correctif amont `4fd1d483`)."
+  },
+  "arms": {
+    "baseline": "Hermes sans OMR.",
+    "buffer-only": "Mise de côté OMR v2 0.2.1 seule (seuil 2 500 caractères, 8 000 pour `read_file`), délégation OMR désactivée."
+  },
+  "versions": {
+    "client": "Hermes Agent v1.1.1 (image officielle)",
+    "gateway": null,
+    "harness": "bench/hermes-mirror/bench.py",
+    "decider": null
+  },
+  "prices_usd_per_million": {
+    "claude-opus-5-6": {
+      "input": 4.0,
+      "cache_read": 0.2,
+      "cache_write": 8.0,
+      "output": 20.0,
+      "note": "cache_write : écriture en cache d'une heure (5,0 $/M en 5 min si rapporté par `cache_write_by_ttl`)."
+    }
+  },
+  "cost_source": "Tokens et durée de cache rapportés par Hermes (`post_api_request` / `post_auxiliary_call`), valorisés aux tarifs publics de l'API Claude.",
+  "quota": {
+    "provider": "claude",
+    "before_percent": 39,
+    "after_percent": 43,
+    "window": "hebdomadaire",
+    "note": "Abonnement partagé avec d'autres travaux pendant la mesure."
+  },
+  "details_fields": {
+    "turns": "Nombre total de tours exécutés dans la conversation.",
+    "turns_passed": "Nombre de tours ayant réussi leurs contrôles.",
+    "fix_passed": "Vrai si le tour de correctif passe les tests unitaires cachés.",
+    "tools": "Nombre total d'appels d'outils sur la conversation.",
+    "peak_context_tokens": "Pic de tokens de contexte (entrée + cache lu + cache écrit) atteint sur un appel de la conversation.",
+    "cache_hit_ratio": "Part de l'entrée totale relue depuis le cache sur l'ensemble de la conversation.",
+    "per_turn": "Métriques par tour (numéro, type, réussite, requêtes, outils, tokens d'entrée/cache/sortie, pic de contexte, coût USD, durée).",
+    "buffered": "Résultats d'outils remplacés par un aperçu.",
+    "rereads": "Appels à `omr_buffer_query`."
+  },
+  "published": [
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| `tarifs` | `baseline` | 36/36 | 0,7115 $ | 0,7086 – 0,9394 $ | 207,3 s | 64 | 0 / 0 / 0 | 0 / 0 / 0 |",
+      "where": {
+        "arm": "baseline",
+        "task": "tarifs"
+      },
+      "view": "final",
+      "values": {
+        "usd_median": "0.7115",
+        "seconds_median": "207.3",
+        "requests": "64"
+      }
+    },
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| `tarifs` | `buffer-only` | 36/36 | 0,3787 $ | 0,3691 – 0,4169 $ | 208,2 s | 66 | 4 / 6 / 4 | 0 / 0 / 0 |",
+      "where": {
+        "arm": "buffer-only",
+        "task": "tarifs"
+      },
+      "view": "final",
+      "values": {
+        "usd_median": "0.3787",
+        "seconds_median": "208.2",
+        "requests": "66"
+      }
+    },
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| `routage` | `baseline` | 36/36 | 0,3513 $ | 0,3101 – 0,6040 $ | 199,6 s | 58 | 0 / 0 / 0 | 0 / 0 / 0 |",
+      "where": {
+        "arm": "baseline",
+        "task": "routage"
+      },
+      "view": "final",
+      "values": {
+        "usd_median": "0.3513",
+        "seconds_median": "199.6",
+        "requests": "58"
+      }
+    },
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| `routage` | `buffer-only` | 36/36 | 0,3426 $ | 0,2543 – 0,3547 $ | 205,5 s | 62 | 3 / 3 / 5 | 0 / 0 / 0 |",
+      "where": {
+        "arm": "buffer-only",
+        "task": "routage"
+      },
+      "view": "final",
+      "values": {
+        "usd_median": "0.3426",
+        "seconds_median": "205.5",
+        "requests": "62"
+      }
+    },
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| `journal` | `baseline` | 36/36 | 0,6881 $ | 0,6096 – 0,6938 $ | 196,2 s | 62 | 0 / 0 / 0 | 0 / 0 / 0 |",
+      "where": {
+        "arm": "baseline",
+        "task": "journal"
+      },
+      "view": "final",
+      "values": {
+        "usd_median": "0.6881",
+        "seconds_median": "196.2",
+        "requests": "62"
+      }
+    },
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| `journal` | `buffer-only` | 36/36 | 0,3202 $ | 0,2767 – 0,3579 $ | 200,6 s | 60 | 6 / 6 / 6 | 2 / 0 / 1 |",
+      "where": {
+        "arm": "buffer-only",
+        "task": "journal"
+      },
+      "view": "final",
+      "values": {
+        "usd_median": "0.3202",
+        "seconds_median": "200.6",
+        "requests": "60"
+      }
+    },
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| `tornado` | `baseline` | 42/42 | 1,1780 $ | 0,9821 – 1,4325 $ | 529,9 s | 91 | 0 / 0 / 0 | 0 / 0 / 0 |",
+      "where": {
+        "arm": "baseline",
+        "task": "tornado"
+      },
+      "view": "final",
+      "values": {
+        "usd_median": "1.1780",
+        "seconds_median": "529.9",
+        "requests": "91"
+      }
+    },
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| `tornado` | `buffer-only` | 42/42 | 0,9885 $ | 0,9271 – 1,1892 $ | 441,5 s | 116 | 14 / 10 / 11 | 4 / 5 / 5 |",
+      "where": {
+        "arm": "buffer-only",
+        "task": "tornado"
+      },
+      "view": "final",
+      "values": {
+        "usd_median": "0.9885",
+        "seconds_median": "441.5",
+        "requests": "116"
+      }
+    },
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| Vrai dépôt (`tornado`) | `baseline` | 1,4325 $ | 1,1780 $ | 0,9821 $ | 3,5926 $ |",
+      "where": {
+        "arm": "baseline",
+        "task": "tornado"
+      },
+      "view": "final",
+      "values": {
+        "usd": "3.5926"
+      }
+    },
+    {
+      "doc": "docs/omr-v2-hermes.md",
+      "text": "| Vrai dépôt (`tornado`) | `buffer-only` | 1,1892 $ | 0,9885 $ | 0,9271 $ | 3,1048 $ |",
+      "where": {
+        "arm": "buffer-only",
+        "task": "tornado"
+      },
+      "view": "final",
+      "values": {
+        "usd": "3.1048"
+      }
+    }
+  ]
+}

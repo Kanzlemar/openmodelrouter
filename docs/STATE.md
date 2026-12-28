@@ -1,4 +1,4 @@
-# OMR — état au 22/12/2026
+# OMR — état au 28/12/2026
 
 ## 1. Objectif
 Un point d'entrée local qui choisit, pour chaque requête, le bon modèle parmi ceux de l'utilisateur (abonnements, API, modèles locaux) et montre ce qui a été exécuté et ce que ça a coûté en $. Livré en application Desktop (Mac, Windows, Linux) avec la passerelle `omr.py` embarquée.
@@ -12,7 +12,7 @@ Un point d'entrée local qui choisit, pour chaque requête, le bon modèle parmi
 - **Agents vérifiés** : Codex, Claude Code, Hermes, OpenCode et Goose passent les trois modes dans Harbor (`docs/harbor.md`). Aider ne résout pas la tâche d'essai ; gemini-cli n'est pas supporté (API Google seulement).
 - **Hermes** : les trois modes dans son sélecteur de modèles, vérifiables avec `python3 -B tools/hermes_omr.py check` (`USE-WITH-HERMES.md`).
 - **OMR v2 pour Hermes** (`omr_v2/` + plugin natif `integrations/hermes-omr-v2/`, `docs/omr-v2-hermes.md`) : les gros résultats d'outils entrent résumés dans la discussion et restent consultables (`transform_tool_result` + outil `omr_buffer_query`). Un onglet OMR montre ce qui est évité et coupe la mise de côté sans redémarrage. La délégation (`delegation.backend: omr_v2`) existe mais est désactivée par défaut.
-- **Miroir Docker Hermes** (`bench/hermes-mirror/`, `results/hermes-mirror/`) : sur 3 conversations longues de 12 tours (`colis`, Opus 5.6 effort `medium`), `baseline` réussit 3/3 (36/36 tours) pour 2,3525 $ (pic 93 358 tokens) ; OMR v2 garde 3/3 pour 1,1328 $ (-51,8 %, pic 30 011 tokens) en mode `balanced` et 1,0682 $ (-54,6 %, pic 31 167 tokens, 7 requêtes Haiku) en mode `proactive` (`docs/omr-v2-hermes.md`).
+- **Mise de côté OMR v2 (plugin Hermes, 0.2.1)** : au banc Docker (`bench/hermes-mirror/`, 3 séries, Opus 5.6 effort `medium`), elle coûte 45 % de moins sur 3 conversations inventées et 14 % de moins sur une conversation sur le dépôt public tornado, sans tour perdu (300/300). Sur le vrai dépôt, le modèle relit davantage (116 requêtes contre 91). Détail : `docs/omr-v2-hermes.md`.
 - **Page OMR dans Hermes** : le plugin `integrations/hermes-omr-decide` ajoute une page au dashboard et à l'app Desktop (demandes, coût face à Opus, latence, erreurs, décisions) et règle les modèles, les efforts et les seuils, avec annulation. Sources et API : `integrations/hermes-omr-decide/PANEL.md`.
 - **Site** : la section benchmarks de https://open-model-router.vercel.app/ montre Terminal-Bench (GPT), puis les mesures Claude du 22/12 (SWE-bench) et du 23/12 (Claude direct contre OMR).
 - **Coût en $** : `omr_langfuse.py` exporte les reçus vers Langfuse et compare au prix d'un modèle de référence (`LANGFUSE.md`).

@@ -4,11 +4,12 @@ Environnement isolé pour mesurer Hermes (puis OMR v2) sur des conversations lon
 
 ## Ce que contient ce dossier
 
-- `Dockerfile` : image officielle `nousresearch/hermes-agent:v1.0.8` (épinglée par digest) + Claude Code CLI et le plugin `claude-subscription-directsdk-experimental`. Aucun secret ni configuration copiés au build.
+- `Dockerfile` : image officielle `nousresearch/hermes-agent:v1.1.1` (épinglée par digest ; v1.0.8 pour les mesures du 25/12), le dépôt public [tornado](https://github.com/tornadoweb/tornado) figé au commit `e2a0e32d` sans son historique, + Claude Code CLI et le plugin `claude-subscription-directsdk-experimental`. Aucun secret ni configuration copiés au build.
 - `home/` : configuration minimale d'Hermes (`claude-opus-5-6[1m]`, effort `medium`, compression active à 200 000 tokens, `background_review` coupé pour la reproductibilité) et plugin `bench-usage` qui enregistre uniquement les métriques d'usage par appel modèle (jamais les textes).
 - `repo/` : petit dépôt Python 100 % bibliothèque standard (`colis`) contenant trois modules métier (`pricing.py`, `routing.py`, `ledger.py`), des règles (`docs/RULES.md`), des tests de base verts et un générateur de traces verbeuses (`colis.diagnostics`, ≥ 20 Ko par sortie).
 - `conversations.json` et `checks.py` : 3 scénarios synthétiques de 12 tours chacun (`tarifs`, `routage`, `journal`) mêlant questions simples (`simple`), exploration (`explore`), sorties verbeuses (`verbose`), correctif vérifié par tests cachés (`fix`) et rappel en fin de session.
-- `drive.py` et `bench.py` : pilote dans le conteneur (montage `/bench` en lecture seule, exécution sous l'UID non-root de l'hôte, `HERMES_HOME=/tmp/hermes`, jeton passé uniquement par `stdin` puis masqué dans les logs bruts) et lanceur/rapporteur/éditeur `results/` côté hôte.
+- `conversations.json` porte un 4ᵉ scénario, `tornado` (14 tours sur le dépôt réel), jugé par `checks_tornado.py` : le correctif attendu est celui du commit amont `4fd1d483` (dépicklage des exceptions HTTP).
+- `drive.py` et `bench.py` : pilote dans le conteneur (seuls `drive.py`, `home/` et `repo/` sont montés, en lecture seule, pour que l'agent ne puisse pas lire les réponses attendues, exécution sous l'UID non-root de l'hôte, `HERMES_HOME=/tmp/hermes`, jeton passé uniquement par `stdin` puis masqué dans les logs bruts) et lanceur/rapporteur/éditeur `results/` côté hôte.
 
 ## Reproduire le banc
 

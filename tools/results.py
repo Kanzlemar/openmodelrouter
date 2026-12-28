@@ -66,13 +66,13 @@ def measure(trials, name):
             return None
         vals = [m[field] for r in trials for m in r['models'] if m['model'] == model and m['role'] in ('agent', 'subagent', 'reviewer')]
         return None if any(v is None for v in vals) else sum(vals)
-    if name in ('usd', 'requests', 'seconds', 'seconds_median', 'seconds_mean', 'minutes', 'minutes_median', 'usd_per_series', 'usd_per_trial', 'usd_per_solved'):
+    if name in ('usd', 'requests', 'seconds', 'seconds_median', 'seconds_mean', 'minutes', 'minutes_median', 'usd_median', 'usd_per_series', 'usd_per_trial', 'usd_per_solved'):
         field = 'duration_s' if name.startswith(('seconds', 'minutes')) else ('usd' if name.startswith('usd') else 'requests')
         vals = [r[field] for r in trials]
         if any(v is None for v in vals):
             return None
         total = sum(vals)
-        if name in ('seconds_median', 'minutes_median'):
+        if name in ('seconds_median', 'minutes_median', 'usd_median'):
             value = statistics.median(vals) if vals else None
         elif name == 'seconds_mean':
             value = total / len(vals) if vals else None

@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -75,6 +76,17 @@ class TestDrive(unittest.TestCase):
                     git.return_value.stdout = ''
                     drive.main()
                 copy.assert_any_call('/opt/repos/tornado', drive.HOME / 'workspace' / 'tornado')
+
+    def test_waits_for_a_late_usage_record(self):
+        with patch.dict(os.environ, {'HERMES_HOME': 'unused'}):
+            drive = load('mirror_drive_late', BENCH / 'drive.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = Path(tmp) / 'calls.jsonl'
+            calls.write_text('{}\n')
+            late = threading.Timer(0.3, lambda: calls.write_text('{}\n{}\n'))
+            late.start()
+            self.assertEqual(len(drive.usage_lines(calls, 1, wait=5, quiet=0.5)), 2)
+            late.join()
 
     def test_env_rejects_newlines_and_invalid_keys(self):
         with patch.dict(os.environ, {'HERMES_HOME': 'unused'}):

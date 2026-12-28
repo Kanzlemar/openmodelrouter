@@ -98,7 +98,7 @@ Le contrôle vérifie que `text` est toujours dans la page, que chaque valeur y 
 
 Si le recalcul ne retombe pas sur le chiffre publié, l'écart s'écrit au lieu d'être caché : `"gap": {"usd": {"computed": "5.69", "why": "…"}}`. Un écart non déclaré fait échouer la CI. Un écart déclaré qui n'existe plus aussi.
 
-Mesures disponibles : `trials`, `solved`, `requests`, `usd`, `usd_per_series`, `usd_per_trial`, `usd_per_solved`, `usd:<modèle>`, `requests:<modèle>`, `seconds`, `seconds_median`, `seconds_mean`, `minutes`, `minutes_median`. Sans suffixe, `seconds` et `minutes` sont des totaux. Une seule valeur `null` rend la mesure `null`.
+Mesures disponibles : `trials`, `solved`, `requests`, `usd`, `usd_median`, `usd_per_series`, `usd_per_trial`, `usd_per_solved`, `usd:<modèle>`, `requests:<modèle>`, `seconds`, `seconds_median`, `seconds_mean`, `minutes`, `minutes_median`. Sans suffixe, `seconds` et `minutes` sont des totaux. Une seule valeur `null` rend la mesure `null`.
 
 ## Ajouter une campagne
 
