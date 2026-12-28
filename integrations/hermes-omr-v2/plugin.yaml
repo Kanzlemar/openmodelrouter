@@ -1,9 +1,10 @@
 name: omr-v2
-version: 0.2.0
+version: 0.2.1
 api_version: 1
 kind: standalone
 description: Buffer verbose tool results; optionally route delegated tasks.
 provides_hooks: [transform_tool_result]
+provides_middleware: [llm_request]
 provides_tools: [omr_buffer_query]
 config_schema:
   buffer_enabled:

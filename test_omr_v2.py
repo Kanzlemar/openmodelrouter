@@ -171,6 +171,28 @@ class PluginTests(unittest.TestCase):
             spec.loader.exec_module(module)
             return module
 
+    def test_buffer_requires_tool_in_latest_request_for_session(self):
+        module = self.load_plugin()
+        class Context:
+            def get_config(self, key, default): return 10 if key == 'threshold_chars' else default
+            def register_tool(self, **kw): pass
+            def register_hook(self, name, fn): self.hook = fn
+            def register_middleware(self, name, fn): self.observe = fn
+            def register_system_prompt_section(self, **kw): pass
+            def in_delegated_child(self): return False
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {'HERMES_HOME': d}, clear=True):
+            ctx = Context(); module.register(ctx)
+            args = dict(tool_name='terminal', result='hello ' * 2000, session_id='s', conversation_id='c', tool_call_id='call')
+            self.assertIsNone(ctx.hook(**args))
+            self.assertIsNone(ctx.observe(request={'tools': [], 'messages': ['omr_buffer_query']}, session_id='s'))
+            self.assertIsNone(ctx.hook(**args))
+            for tools in ([{'name': 'omr_buffer_query'}], [{'name': 'tool_search', 'description': 'omr_buffer_query'}]):
+                self.assertIsNone(ctx.observe(request={'tools': tools}, session_id='s'))
+                self.assertIn('b', ctx.hook(**args))
+                self.assertIsNone(ctx.hook(**dict(args, session_id='other')))
+            ctx.observe(request={'tools': []}, session_id='s')
+            self.assertIsNone(ctx.hook(**args))
+
     def test_registration_round_trip(self):
         module = self.load_plugin()
         class Context:
@@ -183,6 +205,8 @@ class PluginTests(unittest.TestCase):
                 self.tool = kw
             def register_hook(self, name, fn):
                 self.hook = fn
+            def register_middleware(self, name, fn):
+                self.observe = fn
             def register_system_prompt_section(self, **kw):
                 self.section = kw
             def in_delegated_child(self):
@@ -190,6 +214,7 @@ class PluginTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {'HERMES_HOME': d}):
             ctx = Context()
             module.register(ctx)
+            ctx.observe(request={'tools': [ctx.tool['schema']]}, session_id='s')
             summary = ctx.hook(tool_name='terminal', result='hello world' * 1000, session_id='s', tool_call_id='call')
             self.assertIn('b1', summary)
             result = json.loads(ctx.tool['handler']({'buffer_id': 'b1'}, session_id='s'))
@@ -211,6 +236,7 @@ class PluginTests(unittest.TestCase):
             def get_config(self, key, default): return self.settings.get(key, default)
             def register_tool(self, **kw): self.tool = kw
             def register_hook(self, name, fn): self.hook = fn
+            def register_middleware(self, name, fn): self.observe = fn
             def register_system_prompt_section(self, **kw): self.section = kw
             def in_delegated_child(self): return self.child
             def session_source(self): return self.source
@@ -219,6 +245,7 @@ class PluginTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {'HERMES_HOME': d}, clear=True):
             ctx = Context(); module.register(ctx)
             args = dict(tool_name='terminal', result='hello ' * 2000, session_id='s1', conversation_id='c', tool_call_id='call')
+            ctx.observe(request={'tools': [{'name': 'omr_buffer_query'}]}, session_id='s1')
             self.assertIsNone(ctx.hook(**args)); self.assertEqual(ctx.section['content']({}), '')
             ctx.settings['buffer_enabled'] = True
             self.assertIsNone(ctx.hook(**dict(args, tool_call_id='')))
@@ -235,6 +262,7 @@ class PluginTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {'HERMES_HOME': d}, clear=True):
             ctx = Context(); ctx.settings = {'threshold_chars': 10}; ctx.child = False
             module.register(ctx)
+            ctx.observe(request={'tools': [{'name': 'omr_buffer_query'}]}, session_id='s1')
             with patch.object(module, 'ContextBuffer', side_effect=__import__('sqlite3').OperationalError('private')):
                 with self.assertLogs(level='WARNING') as logs: self.assertIsNone(ctx.hook(**args))
                 self.assertNotIn('private', str(logs.output))

@@ -71,6 +71,16 @@ def register(ctx):
         else:
             ctx.register_delegation_provider(OmrV2DelegationProvider())
     buffer = None
+    offered_sessions = set()
+
+    def observe(request=None, session_id='', **_):
+        # shortcut: collapsed server catalogs hide tool names; upgrade when Hermes exposes their contents.
+        if 'omr_buffer_query' in json.dumps((request or {}).get('tools') or [], default=str):
+            offered_sessions.add(session_id)
+        else:
+            offered_sessions.discard(session_id)
+
+    ctx.register_middleware('llm_request', observe)
 
     def get_buffer():
         nonlocal buffer
@@ -79,7 +89,7 @@ def register(ctx):
         return buffer
 
     def hook(tool_name='', args=None, result='', session_id='', conversation_id='', tool_call_id='', **_):
-        if ctx.get_config('buffer_enabled', True) is False:
+        if session_id not in offered_sessions or ctx.get_config('buffer_enabled', True) is False:
             return None
         # Nested RPC calls must return raw data to the calling script.
         if not tool_call_id:

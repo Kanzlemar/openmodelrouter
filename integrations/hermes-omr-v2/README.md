@@ -17,7 +17,7 @@ This installs the buffer only. Delegation stays off unless `delegation_enabled: 
 
 ## What is buffered
 
-Results of `terminal`, `execute_code` and `search_files` from 2,500 characters (`threshold_chars`), and of `read_file` from 8,000, in chats. Every other tool result arrives whole, and so do calls made by an `execute_code` script, Kanban cards, scheduled tasks and delegated agents.
+Results of `terminal`, `execute_code` and `search_files` from 2,500 characters (`threshold_chars`), and of `read_file` from 8,000, in chats. Every other tool result arrives whole, and so do calls made by an `execute_code` script, Kanban cards, scheduled tasks and delegated agents. A conversation that does not offer `omr_buffer_query`, for example one opened before the plugin was enabled, keeps whole results.
 
 ## OMR tab (`/omr-v2`)
 
