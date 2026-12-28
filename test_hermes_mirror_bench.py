@@ -62,6 +62,20 @@ class TestDrive(unittest.TestCase):
                     self.assertNotIn('alpha', text)
                     self.assertNotIn('beta', text)
 
+    def test_named_repo_is_copied_from_image(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.dict(os.environ, {'HERMES_HOME': str(root / 'hermes'), 'HOME': str(root / 'home')}):
+                drive = load('mirror_drive_named', BENCH / 'drive.py')
+                drive.OUT = root / 'out'
+                job = {'token': 'token', 'checks': '', 'conversation': {'repo': 'tornado', 'turns': []}}
+                with patch.object(drive.sys, 'stdin', io.StringIO(json.dumps(job))), \
+                     patch.object(drive.shutil, 'copytree') as copy, \
+                     patch.object(drive.subprocess, 'run') as git:
+                    git.return_value.stdout = ''
+                    drive.main()
+                copy.assert_any_call('/opt/repos/tornado', drive.HOME / 'workspace' / 'tornado')
+
     def test_env_rejects_newlines_and_invalid_keys(self):
         with patch.dict(os.environ, {'HERMES_HOME': 'unused'}):
             drive = load('mirror_drive', BENCH / 'drive.py')
@@ -100,7 +114,7 @@ class TestUsageHook(unittest.TestCase):
 class TestFixtureAndSpecs(unittest.TestCase):
     def test_conversations_and_dockerfile_hygiene(self):
         convs = json.loads((BENCH / 'conversations.json').read_text(encoding='utf-8'))
-        self.assertEqual([c['name'] for c in convs], ['tarifs', 'routage', 'journal'])
+        self.assertEqual([c['name'] for c in convs], ['tarifs', 'routage', 'journal', 'tornado'])
         for conv in convs:
             turns = conv['turns']
             self.assertTrue(10 <= len(turns) <= 15, conv['name'])

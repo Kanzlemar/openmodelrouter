@@ -54,8 +54,14 @@ def summarize_run(run_dir, conv_spec=None):
         prices = [price_call(c) for c in calls]
         costs.extend(prices)
         peak = max((sum((c.get('usage') or {}).get(k, 0) or 0 for k in TOKENS[:3]) for c in calls), default=0)
+        event_file = Path(run_dir) / f"{row['turn']:02}-events.jsonl"
+        events = read_rows(event_file) if event_file.exists() else None
+        rereads = sum(e.get('type') == 'tool_use' and e.get('name') == 'omr_buffer_query' for e in events) if events is not None else None
+        buffered = sum(e.get('type') == 'tool_result' and e.get('name') != 'omr_buffer_query'
+                       and bool(re.search(r'Buffer b\d+ \((terminal|execute_code|read_file|search_files)\): \d+ chars', e.get('output') or ''))
+                       for e in events) if events is not None else None
         per_turn.append({'turn': row['turn'], 'kind': row['kind'], 'passed': not row['failed'] and row['exit'] == 0,
-                         'failed': row['failed'], 'requests': len(calls), 'tools': row['tools'], **totals,
+                         'failed': row['failed'], 'requests': len(calls), 'tools': row['tools'], 'buffered': buffered, 'rereads': rereads, **totals,
                          'peak_context_tokens': peak, 'usd': None if None in prices else round(sum(prices), 6),
                          'duration_s': row['seconds']})
         for call, cost in zip(calls, prices):
@@ -78,6 +84,7 @@ def summarize_run(run_dir, conv_spec=None):
             'started_at': rows[0]['started_at'] if rows else None,
             'duration_s': round(sum(t['duration_s'] for t in per_turn), 1),
             'requests': sum(t['requests'] for t in per_turn), 'tools': sum(t['tools'] for t in per_turn),
+            **{k: None if any(t[k] is None for t in per_turn) else sum(t[k] for t in per_turn) for k in ('buffered', 'rereads')},
             **totals, 'peak_context_tokens': max((t['peak_context_tokens'] for t in per_turn), default=0),
             'cache_hit_ratio': round(totals['cache_read_tokens'] / total_in, 4) if total_in else 0.0,
             'usd': None if None in costs else round(sum(costs), 6), 'models': list(grouped.values()),
@@ -119,10 +126,16 @@ def run(args):
         token = json.loads(args.credentials.expanduser().read_text(encoding='utf-8'))['claudeAiOauth']['accessToken']
     if not isinstance(token, str) or not token:
         raise ValueError('missing OAuth token')
-    checks = (BENCH / 'checks.py').read_text(encoding='utf-8')
     for name in selected:
         if not re.fullmatch(r'[A-Za-z0-9_-]+', name):
             raise ValueError('invalid conversation name')
+        conversation = conversations[name]
+        for field in ('repo', 'checks'):
+            if field in conversation:
+                value = conversation[field]
+                if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_.-]*', value):
+                    raise ValueError(f'invalid {field} name')
+        checks = (BENCH / conversation.get('checks', 'checks.py')).read_text(encoding='utf-8')
         dest = (args.out_dir / args.arm / name / f's{args.series}').resolve()
         dest.mkdir(parents=True, exist_ok=True)
         existing = dest / 'turns.jsonl'
@@ -139,7 +152,9 @@ def run(args):
                     path.unlink()
         command = ['docker', 'run', '--rm', '-i', '--user', f'{os.getuid()}:{os.getgid()}',
                    '-e', 'HOME=/tmp/home', '-e', 'HERMES_HOME=/tmp/hermes', '-e', 'HERMES_WRITE_SAFE_ROOT=/tmp/hermes',
-                   '-v', f'{BENCH}:/bench:ro']
+                   '-v', f'{BENCH / "drive.py"}:/bench/drive.py:ro',
+                   '-v', f'{BENCH / "home"}:/bench/home:ro',
+                   '-v', f'{BENCH / "repo"}:/bench/repo:ro']
         if args.overlay:
             command += ['-v', f'{args.overlay.resolve()}:/overlay:ro']
         command += ['-v', f'{dest}:/out']
@@ -151,11 +166,11 @@ def run(args):
 
 
 def publish(out_dir, results_dir, arm=None, effort='medium'):
-    turn_keys = ('turn', 'kind', 'passed', 'requests', 'tools', *TOKENS, 'peak_context_tokens', 'usd', 'duration_s')
+    turn_keys = ('turn', 'kind', 'passed', 'requests', 'tools', 'buffered', 'rereads', *TOKENS, 'peak_context_tokens', 'usd', 'duration_s')
     rows = []
     for name, conv, series, summary in runs(out_dir, arm):
         models = [{**model, 'effort': model['effort'] or (effort if model['role'] == 'agent' else None)} for model in summary['models']]
-        details = {k: summary[k] for k in ('turns', 'turns_passed', 'fix_passed', 'tools', 'peak_context_tokens', 'cache_hit_ratio')}
+        details = {k: summary[k] for k in ('turns', 'turns_passed', 'fix_passed', 'tools', 'buffered', 'rereads', 'peak_context_tokens', 'cache_hit_ratio')}
         details['per_turn'] = [{k: t[k] for k in turn_keys} for t in summary['per_turn']]
         rows.append(results.trial(id=f'{name}/{conv}/{series}', task=conv, group=specs()[conv]['group'],
                                   client='hermes', arm=name, series=series, started_at=summary['started_at'],
@@ -207,11 +222,11 @@ def main():
             if args.json:
                 print(json.dumps(data, indent=2))
             else:
-                print('arm/conversation/series\tsolved\tturns\treqs\ttools\tin\tcache_r\tcache_w\tpeak_ctx\tseconds\tUSD')
+                print('arm/conversation/series\tsolved\tturns\treqs\ttools\tbuffered\trereads\tin\tcache_r\tcache_w\tpeak_ctx\tseconds\tUSD')
                 for item in data:
-                    print(f"{item['arm']}/{item['conversation']}/{item['series']}\t{item['solved']}\t{item['turns_passed']}/{item['turns']}\t{item['requests']}\t{item['tools']}\t{item['input_tokens']}\t{item['cache_read_tokens']}\t{item['cache_write_tokens']}\t{item['peak_context_tokens']}\t{item['duration_s']}\t{item['usd']}")
+                    print(f"{item['arm']}/{item['conversation']}/{item['series']}\t{item['solved']}\t{item['turns_passed']}/{item['turns']}\t{item['requests']}\t{item['tools']}\t{item['buffered']}\t{item['rereads']}\t{item['input_tokens']}\t{item['cache_read_tokens']}\t{item['cache_write_tokens']}\t{item['peak_context_tokens']}\t{item['duration_s']}\t{item['usd']}")
                     for turn in item['per_turn']:
-                        print(f"  {turn['turn']:02} {turn['kind']}\t{turn['passed']}\t\t{turn['requests']}\t{turn['tools']}\t{turn['input_tokens']}\t{turn['cache_read_tokens']}\t{turn['cache_write_tokens']}\t{turn['peak_context_tokens']}\t{turn['duration_s']}\t{turn['usd']}")
+                        print(f"  {turn['turn']:02} {turn['kind']}\t{turn['passed']}\t\t{turn['requests']}\t{turn['tools']}\t{turn['buffered']}\t{turn['rereads']}\t{turn['input_tokens']}\t{turn['cache_read_tokens']}\t{turn['cache_write_tokens']}\t{turn['peak_context_tokens']}\t{turn['duration_s']}\t{turn['usd']}")
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
         print(f'ERROR: {exc}', file=sys.stderr)
         return 1

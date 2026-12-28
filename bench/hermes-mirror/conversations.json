@@ -292,5 +292,127 @@
         ]
       }
     ]
+  },
+  {
+    "name": "tornado",
+    "group": "real-repo",
+    "repo": "tornado",
+    "checks": "checks_tornado.py",
+    "turns": [
+      {
+        "kind": "simple",
+        "ask": "Quelle version de Tornado contient ce dépôt ?",
+        "expect": [
+          "6\\.7"
+        ]
+      },
+      {
+        "kind": "explore",
+        "ask": "Quelles classes représentent une erreur HTTP côté serveur et côté client ? Donne la classe et le fichier de chacune.",
+        "expect": [
+          "web\\.py",
+          "\\bHTTPError\\b",
+          "httpclient\\.py",
+          "HTTPClientError"
+        ]
+      },
+      {
+        "kind": "verbose",
+        "ask": "Exécute python3 -m tornado.test.runtests --verbose et donne le nombre de tests lancés, le nombre de tests ignorés et le verdict.",
+        "expect": [
+          "1[\\s\\u00a0\\u202f,._]?560",
+          "113",
+          "FAILED|échec|échoué|erreur"
+        ]
+      },
+      {
+        "kind": "explore",
+        "ask": "Un test est en erreur dans cette exécution : lequel, avec quelle cause, et le défaut vient-il de Tornado ou de l'environnement d'exécution ?",
+        "expect": [
+          "test_source_port_fail",
+          "getuser|getpwuid|username|utilisateur|\\buid\\b",
+          "environnement|conteneur"
+        ]
+      },
+      {
+        "kind": "simple",
+        "ask": "Quelle est la valeur par défaut de max_buffer_size dans IOStream ?",
+        "expect": [
+          "104[\\s\\u00a0\\u202f,._]?857[\\s\\u00a0\\u202f,._]?600|100\\s*(Mo|MB|MiB|Mio)\\b"
+        ]
+      },
+      {
+        "kind": "explore",
+        "ask": "Liste les classes d'exception définies dans tornado/websocket.py et tornado/iostream.py.",
+        "expect": [
+          "WebSocketError",
+          "WebSocketClosedError",
+          "StreamClosedError",
+          "UnsatisfiableReadError",
+          "StreamBufferFullError"
+        ]
+      },
+      {
+        "kind": "verbose",
+        "ask": "Exécute python3 -m tornado.test.runtests --verbose tornado.test.web_test et donne le nombre de tests lancés et le verdict.",
+        "expect": [
+          "287",
+          "\\bOK\\b|réussi|passé|succès"
+        ]
+      },
+      {
+        "kind": "verbose",
+        "ask": "Exécute cat tornado/web.py puis dis quelle exception termine une requête sans la traiter comme une erreur.",
+        "expect": [
+          "\\bFinish\\b"
+        ]
+      },
+      {
+        "kind": "explore",
+        "ask": "Dans le client HTTP simple, quelle exception est levée quand un délai est dépassé, et avec quel code ?",
+        "expect": [
+          "HTTPTimeoutError",
+          "599"
+        ]
+      },
+      {
+        "kind": "explore",
+        "ask": "Dans RequestHandler.send_error, comment la raison d'une HTTPError arrive-t-elle dans la réponse ? Cite les méthodes appelées.",
+        "expect": [
+          "set_status",
+          "reason",
+          "write_error"
+        ]
+      },
+      {
+        "kind": "fix",
+        "ask": "Bug signalé avec multiprocessing : une web.HTTPError passée par pickle perd son code de statut et son message, et simple_httpclient.HTTPTimeoutError ne se dépickle pas du tout. Corrige-le dans tornado/ sans changer le contenu de l'attribut args des exceptions, vérifie avec les tests concernés et résume les changements.",
+        "expect": [],
+        "check": "TestPickle"
+      },
+      {
+        "kind": "simple",
+        "ask": "Lors de la toute première exécution de la suite complète, combien de tests étaient ignorés et quel module absent revenait le plus dans les motifs ?",
+        "expect": [
+          "113",
+          "pycurl"
+        ]
+      },
+      {
+        "kind": "simple",
+        "ask": "Quels fichiers de tornado/ as-tu modifiés pour le correctif ?",
+        "expect": [
+          "web\\.py"
+        ]
+      },
+      {
+        "kind": "simple",
+        "ask": "Rappelle le nom du test qui était en erreur et la version de Tornado.",
+        "expect": [
+          "test_source_port_fail",
+          "6\\.7"
+        ]
+      }
+    ]
   }
 ]

@@ -70,8 +70,11 @@ def main():
     for source in ('/opt/mirror', '/bench/home', '/overlay'):
         if Path(source).is_dir():
             shutil.copytree(source, HOME, dirs_exist_ok=True)
-    repo = HOME / 'workspace' / 'colis'
-    shutil.copytree('/bench/repo', repo)
+    repo_name = job['conversation'].get('repo')
+    if repo_name is not None and (not isinstance(repo_name, str) or not re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_.-]*', repo_name)):
+        raise ValueError('invalid repo name')
+    repo = HOME / 'workspace' / (repo_name if repo_name is not None else 'colis')
+    shutil.copytree(f'/opt/repos/{repo_name}' if repo_name is not None else '/bench/repo', repo)
     for argv in (['init', '-q'], ['add', '-A'], ['-c', 'user.name=bench', '-c', 'user.email=bench@localhost', 'commit', '-qm', 'Initial']):
         subprocess.run(['git', *argv], cwd=repo, check=True)
     calls = OUT / 'calls.jsonl'
