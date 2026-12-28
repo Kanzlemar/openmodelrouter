@@ -94,9 +94,9 @@ class DelegationRouter:
 
 
 def build_system_guidance(routes: list[RouteSpec], buffer_enabled: bool = True, delegation_enabled: bool = True, is_child: bool = False, delegation_policy: str = 'balanced') -> str:
-    buffer = 'For OMR buffer summaries, use signal and tail lines first; call omr_buffer_query only when more lines are needed.'
+    buffer = 'For OMR buffer summaries, use signal and tail lines first; call omr_buffer_query only when more lines are needed. When omr_buffer_query is not in the tool list, call it through tool_call.'
     if is_child:
-        return buffer if buffer_enabled else 'Complete the delegated task concisely.'
+        return buffer if buffer_enabled else 'Complete the delegated task concisely.' if delegation_enabled else ''
     parts = []
     if delegation_enabled:
         if delegation_policy == 'proactive':

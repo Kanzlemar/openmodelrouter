@@ -17,16 +17,21 @@ class BufferConfig:
     tail_lines: int = 4
     max_signal_lines: int = 12
     max_query_chars: int = 4000
-    skip_tools: frozenset = frozenset(('omr_buffer_query', 'delegate_task', 'clarify', 'todo_list'))
+    tools: frozenset = frozenset(('terminal', 'execute_code', 'read_file', 'search_files'))
+    retention_days: int = 30
 
 
 _SIGNAL = re.compile(r'error|fail|exception|traceback|warn|fatal|panic|assert|violation|discrepanc|mismatch|conflict|denied|timeout|critical|broken|invalid|unexpected', re.I)
 _TEMPLATE = re.compile(r'\b[\da-f]{8}-[\da-f-]{27,}\b|\b0x[\da-f]+\b|\d+', re.I)
 
 
+def _lines(text):
+    return [line[i:i + 2000] for line in (text.splitlines() or ['']) for i in range(0, max(1, len(line)), 2000)]
+
+
 def summarize_text(raw_text: str, buf_id: str, tool_name: str, config: BufferConfig) -> str:
-    lines = raw_text.splitlines() or ['']
-    header = f'Buffer {buf_id} ({tool_name}): {len(raw_text)} chars, {len(lines)} lines. Query via omr_buffer_query(buffer_id="{buf_id}", ...).'
+    lines = _lines(raw_text)
+    header = f'Buffer {buf_id} ({tool_name}): {len(raw_text)} chars, {len(lines)} lines. Query via omr_buffer_query(buffer_id="{buf_id}", query=... | regex=... | start_line=..., end_line=...).'
     cap = max(0, config.preview_chars)
     if len(lines) == 1:
         room = max(0, cap - len(header) - 6)
@@ -75,7 +80,9 @@ class ContextBuffer:
     def __init__(self, db_path: Path, config: BufferConfig | None = None):
         self.db_path = Path(db_path)
         self.config = config or BufferConfig()
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.db_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.db_path.touch(mode=0o600, exist_ok=True)
+        self.db_path.chmod(0o600)
         with self._connect() as db:
             db.execute('PRAGMA journal_mode=WAL')
             db.execute('CREATE TABLE IF NOT EXISTS buffers(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE, session_id TEXT, tool_name TEXT, created_at REAL, total_chars INTEGER, total_lines INTEGER, raw_text TEXT)')
@@ -85,6 +92,12 @@ class ContextBuffer:
                 self.fts = True
             except sqlite3.OperationalError:
                 self.fts = False
+            db.execute('CREATE TABLE IF NOT EXISTS journal(ts REAL, kind TEXT, session_id TEXT, tool TEXT, before_chars INTEGER, after_chars INTEGER)')
+            db.execute('CREATE INDEX IF NOT EXISTS journal_ts ON journal(ts)')
+            cutoff = time.time() - self.config.retention_days * 86400
+            for table in ('buffer_lines', 'buffer_fts') if self.fts else ('buffer_lines',):
+                db.execute(f'DELETE FROM {table} WHERE buffer_id IN (SELECT id FROM buffers WHERE created_at < ?)', (cutoff,))
+            db.execute('DELETE FROM buffers WHERE created_at < ?', (cutoff,))
 
     @contextmanager
     def _connect(self):
@@ -97,15 +110,15 @@ class ContextBuffer:
             db.close()
 
     def intercept(self, tool_name: str, result: str, session_id: str = 'default') -> tuple[str, dict | None]:
-        if tool_name in self.config.skip_tools or not isinstance(result, str):
+        if tool_name not in self.config.tools or not isinstance(result, str):
             return result, None
         threshold = self.config.read_file_threshold_chars if tool_name == 'read_file' else self.config.threshold_chars
         try:
             envelope = json.loads(result)
         except (ValueError, TypeError):
             envelope = None
-        field = next((k for k in ('output', 'content', 'text', 'stdout') if isinstance(envelope, dict) and isinstance(envelope.get(k), str) and len(envelope[k]) >= threshold), None)
-        raw = envelope[field] if field else result
+        field = next((k for k in ('output', 'content', 'text', 'stdout', 'matches_text') if isinstance(envelope, dict) and isinstance(envelope.get(k), str) and len(envelope[k]) >= threshold), None)
+        raw = envelope[field] if field else json.dumps(envelope, indent=1, ensure_ascii=False) if isinstance(envelope, dict) else result
         if field and isinstance(envelope.get('full_output_path'), str):
             spill = Path(envelope['full_output_path'])
             if spill.is_file() and spill.stat().st_size <= 5 * 1024 * 1024:
@@ -113,21 +126,26 @@ class ContextBuffer:
                     raw = spill.read_text(encoding='utf-8', errors='replace')
                 except OSError:
                     pass
-        if len(raw) < threshold:
+        if len(result) < threshold:
             return result, None
-        lines = raw.splitlines() or ['']
+        lines = _lines(raw)
         with self._connect() as db:
+            db.execute('SAVEPOINT candidate')
             cur = db.execute('INSERT INTO buffers(session_id,tool_name,created_at,total_chars,total_lines,raw_text) VALUES(?,?,?,?,?,?)', (session_id, tool_name, time.time(), len(raw), len(lines), raw))
             buf_id = f'b{cur.lastrowid}'
+            summary = summarize_text(raw, buf_id, tool_name, self.config)
+            if field:
+                envelope[field] = summary
+                summary = json.dumps(envelope, ensure_ascii=False)
+            if len(summary) >= len(result):
+                db.execute('ROLLBACK TO candidate')
+                return result, None
             db.execute('UPDATE buffers SET id=? WHERE seq=?', (buf_id, cur.lastrowid))
             rows = [(buf_id, i, line) for i, line in enumerate(lines, 1)]
             db.executemany('INSERT INTO buffer_lines VALUES(?,?,?)', rows)
             if self.fts:
                 db.executemany('INSERT INTO buffer_fts VALUES(?,?,?)', rows)
-        summary = summarize_text(raw, buf_id, tool_name, self.config)
-        if field:
-            envelope[field] = summary
-            summary = json.dumps(envelope, ensure_ascii=False)
+            db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?)', (time.time(), 'buffered', session_id, tool_name, len(result), len(summary)))
         return summary, {'id': buf_id, 'total_chars': len(raw), 'total_lines': len(lines)}
 
     def query(self, buffer_id: str, session_id: str = '', query: str | None = None, regex: str | None = None, start_line: int | None = None, end_line: int | None = None, limit: int = 40) -> dict:
@@ -164,4 +182,6 @@ class ContextBuffer:
             matched = len(matches)
             text = '\n'.join(f'L{r[0]}: {r[1]}' for r in matches[:max(0, limit)])
             truncated = len(matches) > max(0, limit) or len(text) > self.config.max_query_chars
-            return {'buffer_id': buffer_id, 'text': text[:self.config.max_query_chars], 'total_lines': row['total_lines'], 'matched_lines': matched, 'truncated': truncated}
+            text = text[:self.config.max_query_chars]
+            db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?)', (time.time(), 'query', row['session_id'], row['tool_name'], 0, len(text)))
+            return {'buffer_id': buffer_id, 'text': text, 'total_lines': row['total_lines'], 'matched_lines': matched, 'truncated': truncated}

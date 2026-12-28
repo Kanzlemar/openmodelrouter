@@ -8,8 +8,9 @@ const root=new URL('../',import.meta.url);
 const files={'/':'tests-ui/harness.html','/index.js':'dashboard/dist/index.js','/style.css':'dashboard/dist/style.css'};
 let browser;
 
-/** Open the page on invented data. `respond(method, name, url, body)` may return {status, json} for one API call. */
-export async function open({width=1280,theme='light',query='?days=7',respond=()=>undefined,hasTouch=false}={}) {
+/** Open the page on invented data. `respond(method, name, url, body)` may return {status, json} for one API call.
+ *  `plugin`, `dist` and `fixtures` open another plugin's page in the same harness. */
+export async function open({width=1280,theme='light',query='?days=7',respond=()=>undefined,hasTouch=false,plugin='omr-decide',dist='',fixtures=data}={}) {
   mkdirSync(output,{recursive:true});
   browser??=await (await import(process.env.PLAYWRIGHT_MODULE)).chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width,height:900},locale:'fr-FR',hasTouch}), errors=[], requests=[];
@@ -18,16 +19,16 @@ export async function open({width=1280,theme='light',query='?days=7',respond=()=
   await page.route('http://omr.test/**',async route=>{
     const request=route.request(), url=new URL(request.url()), path=url.pathname;
     if(path.startsWith('/api/')) {
-      const name=path.slice('/api/plugins/omr-decide/'.length), body=request.postDataJSON?.()??null;
+      const name=path.slice(`/api/plugins/${plugin}/`.length), body=request.postDataJSON?.()??null;
       requests.push({method:request.method(),name,url,body});
       const custom=await respond(request.method(),name,url,body);
-      const fixture = name === 'decisions' && url.searchParams.has('before') ? data.decisionsPage2 : data[name];
+      const fixture = name === 'decisions' && url.searchParams.has('before') ? fixtures.decisionsPage2 : fixtures[name];
       return custom?route.fulfill({status:custom.status||200,json:custom.json}):route.fulfill({json:fixture||{}});
     }
     let content;
     if(path==='/react.js') content=readFileSync(process.env.REACT_UMD+'/react.development.js');
     else if(path==='/react-dom.js') content=readFileSync(process.env.REACT_DOM_UMD+'/react-dom.development.js');
-    else if(files[path]) content=readFileSync(new URL(files[path],root));
+    else if(files[path]) content=readFileSync(new URL(path!=='/'&&dist?dist+path:files[path],root));
     else return route.fulfill({status:404});
     if(path==='/'&&theme==='dark') content=content.toString().replace('<html lang="fr">','<html lang="fr" class="dark">');
     return route.fulfill({body:content,contentType:path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'text/html'});

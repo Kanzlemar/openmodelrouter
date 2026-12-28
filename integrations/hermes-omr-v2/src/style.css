@@ -1,0 +1,23 @@
+/* Mise de côté: two groups of four figures that are not buttons. */
+.omr-v2-header { margin-bottom: 16px; }
+.omr-v2-period { margin-top: 18px; }
+.omr-v2-figures.omr-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; }
+/* Subgrid: the values of one row stay aligned when a neighbour's label wraps. */
+.omr-v2-figures > .omr-figure { display: grid; grid-row: span 3; grid-template-rows: subgrid; justify-items: start; align-content: start; row-gap: 2px; border: 1px solid var(--omr-line); border-radius: 8px; }
+.omr-v2-figures small { display: block; }
+.omr-root .omr-set-switch { margin-inline: -8px; padding-inline: 8px; }
+.omr-v2-calculation { margin-top: 18px; border-top: 1px solid var(--omr-line); }
+.omr-v2-calculation p { max-width: 80ch; }
+.omr-v2-loading i { display: block; border-radius: 6px; background: color-mix(in srgb, var(--omr-line) 55%, transparent); }
+/* Kept under prefers-reduced-motion: a slow fade is the only sign that the page is reading. */
+.omr-root .omr-v2-loading i { animation: omr-v2-pulse 2.4s ease-in-out infinite !important; }
+@keyframes omr-v2-pulse { 50% { opacity: .45; } }
+.omr-v2-bar { width: min(340px, 75%); height: 14px; }
+.omr-v2-heading.omr-v2-bar { width: 140px; margin: 3px 0 15px; }
+.omr-v2-switchline { display: flex; align-items: center; gap: 12px; height: 44px; }
+.omr-v2-loading .omr-v2-track { flex: none; width: 44px; height: 26px; border-radius: 20px; }
+.omr-v2-sentence.omr-v2-bar { width: min(560px, 100%); margin: 10px 0; }
+.omr-v2-loading .omr-v2-tile { height: 106px; }
+@container omr (max-width: 720px) {
+  .omr-v2-figures.omr-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

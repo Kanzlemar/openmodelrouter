@@ -20,7 +20,7 @@ A missing measure reads « non mesuré », never 0. Saving restarts only `omr-de
 
 Hermes loads the page's API at its first request after the install. When it answers 404 instead, the page says so and a Hermes restart loads it.
 
-The interface is written in `src/` (plus `desktop/label.js` for the chat label). `python3 scripts/build.py` generates `dashboard/dist/` and `desktop/plugin.js`; `--check` fails when they are out of date. Browser tests: `node tests-ui/<name>.mjs`, with the four variables named at the top of `tests-ui/lib.mjs`.
+The interface is written in `src/` (plus `desktop/label.js` for the chat label). `python3 scripts/build.py` generates `dashboard/dist/` and `desktop/plugin.js`; `--check` fails when they are out of date. The same script builds the OMR tab of `../hermes-omr-v2` from its `src/` plus the helpers and styles here. Browser tests: `node tests-ui/<name>.mjs`, with the four variables named at the top of `tests-ui/lib.mjs`.
 
 ## Routing grid
 

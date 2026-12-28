@@ -7,6 +7,7 @@ import sys
 import tempfile
 import types
 import unittest
+from contextlib import closing
 from unittest.mock import patch
 
 from omr_v2 import BufferConfig, ContextBuffer, DelegationRouter, parse_routes, summarize_text
@@ -26,12 +27,12 @@ class BufferTests(unittest.TestCase):
     def test_thresholds_and_skips(self):
         self.assertEqual(self.buffer.intercept('terminal', 'short'), ('short', None))
         self.assertEqual(self.buffer.intercept('read_file', 'x' * 100), ('x' * 100, None))
-        for name in self.config.skip_tools:
-            self.assertEqual(self.buffer.intercept(name, 'x' * 100), ('x' * 100, None))
+        for name in ('skill_view', 'tool_describe', 'kanban_show', 'omr_buffer_query'):
+            self.assertEqual(self.buffer.intercept(name, 'x' * 1000), ('x' * 1000, None))
         self.assertEqual(self.buffer.intercept('terminal', 3), (3, None))
 
     def test_envelope_and_persistence(self):
-        original = {'output': 'line\n' * 100, 'exit_code': 1, 'cwd': '.', 'hint': 'check'}
+        original = {'output': 'line\n' * 400, 'exit_code': 1, 'cwd': '.', 'hint': 'check'}
         result, meta = self.buffer.intercept('terminal', json.dumps(original), 'session')
         result = json.loads(result)
         self.assertEqual((result['exit_code'], result['cwd'], result['hint']), (1, '.', 'check'))
@@ -54,7 +55,7 @@ class BufferTests(unittest.TestCase):
         self.assertLessEqual(len(summarize_text('x' * 20000, 'b2', 'terminal', self.config)), self.config.preview_chars)
 
     def test_search_regex_and_slice(self):
-        text = '\n'.join(['line ' + str(i) for i in range(30)] + ['PKG-0142 missing HUB-LYON', 'Error: broken'])
+        text = '\n'.join(['line ' + str(i) + ' filler' * 10 for i in range(30)] + ['PKG-0142 missing HUB-LYON', 'Error: broken'])
         _, meta = self.buffer.intercept('terminal', text, 's')
         ident = meta['id']
         for query in ('PKG-0142', 'HUB-LYON'):
@@ -71,7 +72,7 @@ class BufferTests(unittest.TestCase):
 
     def test_query_size_cap(self):
         buffer = ContextBuffer(self.path, BufferConfig(threshold_chars=1, max_query_chars=20))
-        _, meta = buffer.intercept('terminal', 'abc ' * 100, 's')
+        _, meta = buffer.intercept('terminal', 'abc ' * 1000, 's')
         result = buffer.query(meta['id'], 's')
         self.assertEqual(len(result['text']), 20)
         self.assertTrue(result['truncated'])
@@ -87,10 +88,41 @@ class BufferTests(unittest.TestCase):
         self.assertIn('TAIL_SUMMARY count=100', parsed['output'])
         self.assertIn('TAIL_SUMMARY', self.buffer.query(meta['id'], 's', query='TAIL_SUMMARY')['text'])
 
+    def test_long_lines_envelopes_journal_and_retention(self):
+        import sqlite3
+        import time
+        text = 'x' * 49980 + ' END_MARKER'
+        summary, meta = self.buffer.intercept('terminal', text, 's')
+        self.assertIn('query=... | regex=...', summary)
+        self.assertEqual(meta['total_lines'], 25)
+        self.assertIn('END_MARKER', self.buffer.query(meta['id'], 's', query='END_MARKER')['text'])
+        self.assertIn('END_MARKER', self.buffer.query(meta['id'], 's', start_line=25, end_line=25)['text'])
+        envelope = json.dumps({'items': [{'number': i} for i in range(500)]})
+        _, other = self.buffer.intercept('execute_code', envelope, 's')
+        self.assertIn('"number": 499', self.buffer.query(other['id'], 's', query='499')['text'])
+        self.assertGreater(other['total_lines'], 500)
+        _, matched = self.buffer.intercept('search_files', json.dumps({'matches_text': 'needle\n' * 500}), 's')
+        self.assertIn('needle', self.buffer.query(matched['id'], 's', query='needle')['text'])
+        short = 'x' * 20
+        self.assertEqual(self.buffer.intercept('terminal', short, 's'), (short, None))
+        with closing(sqlite3.connect(self.path)) as db, db:
+            rows = db.execute('SELECT * FROM journal').fetchall()
+            self.assertNotIn('END_MARKER', str(rows))
+            self.assertEqual(rows[0][1:5], ('buffered', 's', 'terminal', len(text)))
+            db.execute('UPDATE buffers SET created_at=?', (time.time() - 31 * 86400,))
+        ContextBuffer(self.path, self.config)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            self.assertEqual(db.execute('SELECT count(*) FROM buffers').fetchone()[0], 0)
+            self.assertEqual(db.execute('SELECT count(*) FROM buffer_lines').fetchone()[0], 0)
+            if self.buffer.fts:
+                self.assertEqual(db.execute('SELECT count(*) FROM buffer_fts').fetchone()[0], 0)
+            self.assertEqual(db.execute('SELECT count(*) FROM journal').fetchone()[0], len(rows))
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+
     def test_threaded_writes(self):
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=4) as pool:
-            entries = list(pool.map(lambda i: self.buffer.intercept('terminal', f'long output {i}', 's')[1]['id'], range(20)))
+            entries = list(pool.map(lambda i: self.buffer.intercept('terminal', f'long output {i} ' * 200, 's')[1]['id'], range(20)))
         self.assertEqual(len(set(entries)), 20)
         self.assertEqual(len(self.buffer.query('list', 's')['buffers']), 20)
 
@@ -144,7 +176,7 @@ class PluginTests(unittest.TestCase):
         class Context:
             child = False
             def get_config(self, key, default):
-                return 10 if key == 'threshold_chars' else default
+                return 10 if key == 'threshold_chars' else True if key == 'delegation_enabled' else default
             def register_delegation_provider(self, provider):
                 self.provider = provider
             def register_tool(self, **kw):
@@ -158,7 +190,7 @@ class PluginTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {'HERMES_HOME': d}):
             ctx = Context()
             module.register(ctx)
-            summary = ctx.hook(tool_name='terminal', result='hello world' * 10, session_id='s')
+            summary = ctx.hook(tool_name='terminal', result='hello world' * 1000, session_id='s', tool_call_id='call')
             self.assertIn('b1', summary)
             result = json.loads(ctx.tool['handler']({'buffer_id': 'b1'}, session_id='s'))
             self.assertIn('hello world', result['text'])
@@ -170,6 +202,42 @@ class PluginTests(unittest.TestCase):
             config = {'backends': {'omr_v2': {'routes': [{'name': 'scout', 'description': 's', 'model': 'm', 'provider': 'p'}]}}}
             self.assertEqual(ctx.provider.task_parameters(config)['route']['enum'], ['auto', 'scout'])
             self.assertEqual(ctx.provider.route_task({'goal': 'inspect'}, config)['model'], 'm')
+
+    def test_live_switch_and_context_guards(self):
+        module = self.load_plugin()
+        class Context:
+            settings = {'threshold_chars': 10, 'buffer_enabled': False}
+            child = False; cron = None; source = 'cli'; fork = ''
+            def get_config(self, key, default): return self.settings.get(key, default)
+            def register_tool(self, **kw): self.tool = kw
+            def register_hook(self, name, fn): self.hook = fn
+            def register_system_prompt_section(self, **kw): self.section = kw
+            def in_delegated_child(self): return self.child
+            def session_source(self): return self.source
+            def fork_origin(self): return self.fork
+            def current_cron_execution(self): return self.cron
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {'HERMES_HOME': d}, clear=True):
+            ctx = Context(); module.register(ctx)
+            args = dict(tool_name='terminal', result='hello ' * 2000, session_id='s1', conversation_id='c', tool_call_id='call')
+            self.assertIsNone(ctx.hook(**args)); self.assertEqual(ctx.section['content']({}), '')
+            ctx.settings['buffer_enabled'] = True
+            self.assertIsNone(ctx.hook(**dict(args, tool_call_id='')))
+            with patch.dict(os.environ, {'HERMES_KANBAN_TASK': 'yes'}): self.assertIsNone(ctx.hook(**args))
+            ctx.cron = {}; self.assertIsNone(ctx.hook(**args)); ctx.cron = None
+            ctx.source = 'discord'; self.assertIsNone(ctx.hook(**args)); ctx.source = 'cli'
+            ctx.fork = 'fork'; self.assertIsNone(ctx.hook(**args)); ctx.fork = ''
+            ctx.child = True; self.assertIsNone(ctx.hook(**args))
+            ctx.settings['delegation_enabled'] = True
+            self.assertIn('b1', ctx.hook(**args))
+            ctx.settings['buffer_enabled'] = False
+            result = json.loads(ctx.tool['handler']({'buffer_id': 'b1'}, session_id='s2', conversation_id='c'))
+            self.assertIn('hello', result['text'])
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {'HERMES_HOME': d}, clear=True):
+            ctx = Context(); ctx.settings = {'threshold_chars': 10}; ctx.child = False
+            module.register(ctx)
+            with patch.object(module, 'ContextBuffer', side_effect=__import__('sqlite3').OperationalError('private')):
+                with self.assertLogs(level='WARNING') as logs: self.assertIsNone(ctx.hook(**args))
+                self.assertNotIn('private', str(logs.output))
 
     def test_overlay_modes(self):
         with tempfile.TemporaryDirectory() as d:

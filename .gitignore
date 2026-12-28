@@ -9,6 +9,7 @@ GOAL-SESSION.json
 dist/
 # Served as is by Hermes; scripts/build.py generates it.
 !/integrations/hermes-omr-decide/dashboard/dist/
+!/integrations/hermes-omr-v2/dashboard/dist/
 build/
 *.egg-info/
 /omr-receipts.jsonl

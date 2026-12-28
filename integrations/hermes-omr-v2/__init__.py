@@ -60,30 +60,55 @@ else:
     OmrV2DelegationProvider = None
 
 
+CHAT_SOURCES = {'', 'local', 'cli', 'tui', 'gui', 'desktop', 'acp', 'oneshot'}
+
+
 def register(ctx):
-    buffer_enabled = ctx.get_config('buffer_enabled', True)
-    delegation_enabled = ctx.get_config('delegation_enabled', True)
+    delegation_enabled = ctx.get_config('delegation_enabled', False)
     if delegation_enabled:
         if OmrV2DelegationProvider is None or not hasattr(ctx, 'register_delegation_provider'):
             logging.getLogger(__name__).warning('OMR v2 delegation provider is unavailable in this Hermes version')
         else:
             ctx.register_delegation_provider(OmrV2DelegationProvider())
-    if buffer_enabled:
-        buffer = ContextBuffer(data_dir() / 'buffers.sqlite3', BufferConfig(threshold_chars=ctx.get_config('threshold_chars', 2500)))
+    buffer = None
 
-        def hook(tool_name='', args=None, result='', session_id='', **_):
-            summary, meta = buffer.intercept(tool_name, result, session_id)
+    def get_buffer():
+        nonlocal buffer
+        if buffer is None:
+            buffer = ContextBuffer(data_dir() / 'buffers.sqlite3', BufferConfig(threshold_chars=ctx.get_config('threshold_chars', 2500)))
+        return buffer
+
+    def hook(tool_name='', args=None, result='', session_id='', conversation_id='', tool_call_id='', **_):
+        if ctx.get_config('buffer_enabled', True) is False:
+            return None
+        # Nested RPC calls must return raw data to the calling script.
+        if not tool_call_id:
+            return None
+        # Kanban workers and non-chat sources may not have the query tool.
+        if os.environ.get('HERMES_KANBAN_TASK') or getattr(ctx, 'session_source', lambda: '')() not in CHAT_SOURCES:
+            return None
+        # Forks and cron jobs may depend on exact tool output.
+        if getattr(ctx, 'fork_origin', lambda: '')() or getattr(ctx, 'current_cron_execution', lambda: None)() is not None:
+            return None
+        # Only OMR delegation routes guarantee the buffer toolset in children.
+        if ctx.in_delegated_child() and not ctx.get_config('delegation_enabled', False):
+            return None
+        try:
+            summary, meta = get_buffer().intercept(tool_name, result, conversation_id or session_id)
             return summary if meta else None
+        except Exception as exc:
+            logging.getLogger(__name__).warning('OMR buffer failed: %s', type(exc).__name__)
+            return None
 
-        def handle(args: dict, session_id: str = '') -> str:
-            allowed = ('buffer_id', 'query', 'regex', 'start_line', 'end_line', 'limit')
-            return json.dumps(buffer.query(session_id=session_id, **{k: args[k] for k in allowed if k in args}), ensure_ascii=False)
+    def handle(args: dict, session_id: str = '', conversation_id: str = '') -> str:
+        allowed = ('buffer_id', 'query', 'regex', 'start_line', 'end_line', 'limit')
+        return json.dumps(get_buffer().query(session_id=conversation_id or session_id, **{k: args[k] for k in allowed if k in args}), ensure_ascii=False)
 
-        description = 'Query a buffered tool result by id, text, regex, or line range; use list to list buffers.'
-        schema = {'name': 'omr_buffer_query', 'description': description, 'parameters': {'type': 'object', 'properties': {'buffer_id': {'type': 'string'}, 'query': {'type': 'string'}, 'regex': {'type': 'string'}, 'start_line': {'type': 'integer'}, 'end_line': {'type': 'integer'}, 'limit': {'type': 'integer'}}, 'required': ['buffer_id']}}
-        ctx.register_tool(name='omr_buffer_query', toolset='omr_v2', schema=schema, handler=handle, description=description)
-        ctx.register_hook('transform_tool_result', hook)
+    description = 'Query a buffered tool result by id, text, regex, or line range; use list to list buffers.'
+    schema = {'name': 'omr_buffer_query', 'description': description, 'parameters': {'type': 'object', 'properties': {'buffer_id': {'type': 'string'}, 'query': {'type': 'string'}, 'regex': {'type': 'string'}, 'start_line': {'type': 'integer'}, 'end_line': {'type': 'integer'}, 'limit': {'type': 'integer'}}, 'required': ['buffer_id']}}
+    ctx.register_tool(name='omr_buffer_query', toolset='omr_v2', schema=schema, handler=handle, description=description)
+    ctx.register_hook('transform_tool_result', hook)
     delegation_policy = ctx.get_config('delegation_policy', 'balanced')
     def guidance(session_info):
-        return build_system_guidance([], buffer_enabled, delegation_enabled, ctx.in_delegated_child(), delegation_policy)
+        return build_system_guidance([], ctx.get_config('buffer_enabled', True) is not False, delegation_enabled, ctx.in_delegated_child(), delegation_policy)
     ctx.register_system_prompt_section(id='omr_v2_router', content=guidance, position='after_memory', max_chars=1800)
