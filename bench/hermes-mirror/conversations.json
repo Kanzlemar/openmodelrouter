@@ -423,7 +423,7 @@
     "turns": [
       {"kind": "simple", "ask": "Quelle version de more-itertools contient ce dépôt ?", "expect": ["10\\.5\\.0"]},
       {"kind": "explore", "ask": "Où sont définies chunked et chunked_even ? Donne le fichier et les noms.", "expect": ["more\\.py", "chunked_even", "chunked"]},
-      {"kind": "verbose", "ask": "Exécute python3 -m unittest discover -s tests -v et indique le verdict et deux noms de doctests ignorés.", "expect": ["\\bOK\\b|réussi|succès", "random_combination", "random_permutation"]},
+      {"kind": "verbose", "ask": "Exécute python3 -m unittest discover -s tests -v et indique le verdict ainsi que le statut des doctests random_combination et random_permutation.", "expect": ["\\bOK\\b|réussi|succès", "random_combination", "random_permutation"]},
       {"kind": "explore", "ask": "Compare les résultats documentés de chunked_even(range(7), 3) et chunked(range(7), 3) : quelles sont les tailles des groupes ?", "expect": ["3", "2", "1"]},
       {"kind": "simple", "ask": "Quelle est la licence du dépôt ?", "expect": ["MIT"]},
       {"kind": "verbose", "ask": "Exécute cat more_itertools/more.py puis indique le nom de la fonction qui répartit les éléments en groupes de tailles presque égales.", "expect": ["chunked_even"]},
