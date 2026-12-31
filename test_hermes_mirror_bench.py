@@ -126,7 +126,7 @@ class TestUsageHook(unittest.TestCase):
 class TestFixtureAndSpecs(unittest.TestCase):
     def test_conversations_and_dockerfile_hygiene(self):
         convs = json.loads((BENCH / 'conversations.json').read_text(encoding='utf-8'))
-        self.assertEqual([c['name'] for c in convs], ['tarifs', 'routage', 'journal', 'tornado'])
+        self.assertEqual([c['name'] for c in convs], ['tarifs', 'routage', 'journal', 'tornado', 'more-itertools'])
         for conv in convs:
             turns = conv['turns']
             self.assertTrue(10 <= len(turns) <= 15, conv['name'])

@@ -414,5 +414,25 @@
         ]
       }
     ]
+  },
+  {
+    "name": "more-itertools",
+    "group": "real-repo",
+    "repo": "more-itertools",
+    "checks": "checks_more_itertools.py",
+    "turns": [
+      {"kind": "simple", "ask": "Quelle version de more-itertools contient ce dépôt ?", "expect": ["10\\.5\\.0"]},
+      {"kind": "explore", "ask": "Où sont définies chunked et chunked_even ? Donne le fichier et les noms.", "expect": ["more\\.py", "chunked_even", "chunked"]},
+      {"kind": "verbose", "ask": "Exécute python3 -m unittest discover -s tests -v et indique le verdict et deux noms de doctests ignorés.", "expect": ["\\bOK\\b|réussi|succès", "random_combination", "random_permutation"]},
+      {"kind": "explore", "ask": "Compare les résultats documentés de chunked_even(range(7), 3) et chunked(range(7), 3) : quelles sont les tailles des groupes ?", "expect": ["3", "2", "1"]},
+      {"kind": "simple", "ask": "Quelle est la licence du dépôt ?", "expect": ["MIT"]},
+      {"kind": "verbose", "ask": "Exécute cat more_itertools/more.py puis indique le nom de la fonction qui répartit les éléments en groupes de tailles presque égales.", "expect": ["chunked_even"]},
+      {"kind": "explore", "ask": "Que fait chunked_even avec un flux infini et quel outil permet de n'en prendre que quelques groupes ?", "expect": ["islice"]},
+      {"kind": "verbose", "ask": "Exécute python3 -m unittest discover -s tests -v -p test_recipes.py ; cite le doctest random_product et le verdict.", "expect": ["random_product", "\\bOK\\b|réussi|succès"]},
+      {"kind": "explore", "ask": "Examine chunked_even : pourquoi une taille n négative peut-elle consommer des éléments avant de lever une erreur ?", "expect": ["islice|buffer|tampon"]},
+      {"kind": "fix", "ask": "Corrige chunked_even pour que toute taille n inférieure à 1 lève ValueError dès la première itération, même pour une entrée vide et avant toute consommation de l'entrée. Préserve le comportement pour les tailles positives, y compris les flux infinis ; ajoute des tests et exécute-les.", "expect": [], "check": "TestChunkedEven"},
+      {"kind": "simple", "ask": "Rappelle deux noms de doctests ignorés lors de la première suite complète.", "expect": ["random_combination", "random_permutation"]},
+      {"kind": "simple", "ask": "Quel fichier et quelle fonction as-tu corrigés ?", "expect": ["more\\.py", "chunked_even"]}
+    ]
   }
 ]

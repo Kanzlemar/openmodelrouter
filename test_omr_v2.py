@@ -283,6 +283,21 @@ class PluginTests(unittest.TestCase):
                 code = 'import importlib.util; s=importlib.util.spec_from_file_location("plugin", %r); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); assert m.ContextBuffer.__module__ == "omr_v2.buffer"' % str(copied)
                 subprocess.run([sys.executable, '-I', '-B', '-c', code], cwd=d, check=True, capture_output=True)
 
+    def test_buffer_only_threshold_arms(self):
+        with tempfile.TemporaryDirectory() as d:
+            for threshold in (2500, 5000):
+                out = Path(d) / str(threshold)
+                subprocess.run([sys.executable, '-B', str(PLUGIN / 'overlay.py'), str(out), '--mode', 'buffer-only', '--threshold', str(threshold)], check=True)
+                config = (out / 'config.yaml').read_text()
+                self.assertIn(f'"threshold_chars": {threshold}', config)
+                self.assertIn('"delegation_enabled": false', config)
+                buffer = ContextBuffer(out / 'test.db', BufferConfig(threshold_chars=threshold))
+                middle = buffer.intercept('terminal', 'x' * 3000)[1]
+                self.assertEqual(middle is not None, threshold == 2500)
+                self.assertIsNotNone(buffer.intercept('terminal', 'x' * (threshold + 1))[1])
+                self.assertIsNone(buffer.intercept('read_file', 'x' * 7999)[1])
+                self.assertIsNotNone(buffer.intercept('read_file', 'x' * 8001)[1])
+
     def test_local_overlay(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / 'overlay'
