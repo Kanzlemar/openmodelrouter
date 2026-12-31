@@ -43,7 +43,7 @@ def configure(config):
     if not isinstance(routes, dict) or not routes:
         raise ValueError('invalid routes')
     if config.get('default_route') not in routes:
-        raise ValueError(f'default_route {config.get("default_route")} not in routes')
+        raise ValueError('invalid default_route')
     native = any(urlsplit(r.get('url', '')).path.startswith('/backend-api/codex') for r in routes.values())
     if native:
         key_env = config.get('gateway_key_env')
@@ -96,8 +96,9 @@ def configure(config):
     if decision.get('type') not in ('fixed', 'command', 's1d1'):
         raise ValueError('unsupported decider')
     if decision['type'] == 'command':
-        if not isinstance(decision.get('command'), list) or not decision['command'] or not all(isinstance(c, str) and c for c in decision['command']):
-            raise ValueError('invalid command')
+        cmd = decision.get('command')
+        if not isinstance(cmd, list) or not cmd or not all(isinstance(s, str) and s for s in cmd):
+            raise ValueError('invalid command: must be non-empty list of non-empty strings')
         if decision.get('public_prompts') is not True:
             raise ValueError('public prompt consent required')
         seconds = decision.get('timeout_seconds', 10)
@@ -118,8 +119,9 @@ def configure(config):
                 raise ValueError('invalid band')
             previous = bound
         if decision.get('high_route') not in routes:
-            raise ValueError('s1d1 routes required')
-    else:
+            raise ValueError('s1d1 high_route required')
+        if 'weights' not in decision:
+            raise ValueError('s1d1 weights required')
         threshold = decision.get('threshold')
         if type(threshold) not in (int, float) or not 0 <= threshold <= 1:
             raise ValueError('explicit threshold required')
