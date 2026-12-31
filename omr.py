@@ -44,12 +44,12 @@ def configure(config):
         raise ValueError('invalid routes')
     if config.get('default_route') not in routes:
         raise ValueError('invalid default_route')
-    native = any(urlsplit(r.get('url', '')).path.startswith('/backend-api/codex') for r in routes.values())
+    native = any(isinstance(r, dict) and urlsplit(r.get('url', '')).path.startswith('/backend-api/codex') for r in routes.values())
     if native:
         key_env = config.get('gateway_key_env')
         if not isinstance(key_env, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', key_env) or len(os.environ.get(key_env, '')) < 32:
             raise ValueError('native gateway key environment required (32 characters minimum)')
-        if len({r.get('model') for r in routes.values()}) != 1:
+        if len({r.get('model') for r in routes.values() if isinstance(r, dict)}) != 1:
             raise ValueError('native routes require one concrete model')
     elif 'gateway_key_env' in config:
         raise ValueError('gateway key only supported for native routes')
