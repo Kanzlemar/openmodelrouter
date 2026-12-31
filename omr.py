@@ -37,9 +37,13 @@ S1D1_FILES = {
 def configure(config):
     if not isinstance(config, dict) or set(config) - {'routes', 'default_route', 'decision', 'receipts', 'timeout_seconds', 'max_sessions', 'gateway_key_env'}:
         raise ValueError('unsupported configuration')
+    if 'routes' not in config:
+        raise ValueError('missing routes')
     routes = config['routes']
-    if not isinstance(routes, dict) or not routes or config['default_route'] not in routes:
+    if not isinstance(routes, dict) or not routes:
         raise ValueError('invalid routes')
+    if config.get('default_route') not in routes:
+        raise ValueError(f'default_route {config.get("default_route")} not in routes')
     native = any(urlsplit(r.get('url', '')).path.startswith('/backend-api/codex') for r in routes.values())
     if native:
         key_env = config.get('gateway_key_env')
@@ -50,10 +54,12 @@ def configure(config):
     elif 'gateway_key_env' in config:
         raise ValueError('gateway key only supported for native routes')
     for name, route in routes.items():
+        if not isinstance(route, dict):
+            raise ValueError(f'route {name} must be an object')
         if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', name):
             raise ValueError('invalid route name')
         if set(route) - {'url', 'protocol', 'model', 'effort', 'forward_auth'}:
-            raise ValueError('unsupported route fields')
+            raise ValueError(f'unsupported route fields in {name}')
         if 'url' not in route:
             if native or set(route) - {'model', 'effort'}:
                 raise ValueError('invalid decision-only route')
@@ -69,9 +75,11 @@ def configure(config):
             raise ValueError('invalid native route')
         if not native and url.path not in (*PATHS, '/v1'):
             raise ValueError('URL must end with /v1 or a supported endpoint')
+        if 'protocol' not in route:
+            raise ValueError(f'missing protocol in {name}')
         protocols = route['protocol'] if isinstance(route['protocol'], list) else [route['protocol']]
         if not protocols or any(x not in PATHS.values() for x in protocols):
-            raise ValueError('invalid protocol')
+            raise ValueError(f'invalid protocol in {name}')
         if url.path in PATHS and protocols != [PATHS[url.path]]:
             raise ValueError('endpoint/protocol mismatch')
         if not isinstance(route['model'], str) or not route['model'] or len(route['model']) > 256:
@@ -88,6 +96,8 @@ def configure(config):
     if decision.get('type') not in ('fixed', 'command', 's1d1'):
         raise ValueError('unsupported decider')
     if decision['type'] == 'command':
+        if not isinstance(decision.get('command'), list) or not decision['command'] or not all(isinstance(c, str) and c for c in decision['command']):
+            raise ValueError('invalid command')
         if decision.get('public_prompts') is not True:
             raise ValueError('public prompt consent required')
         seconds = decision.get('timeout_seconds', 10)
