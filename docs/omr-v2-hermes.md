@@ -14,6 +14,19 @@ OMR v2 abandonne le changement de modèle au fil de la conversation principale (
   - `register_system_prompt_section` (`omr_v2_router`) : consigne courte et figée au démarrage de session (zéro invalidation de cache entre tours), distinguant l’agent principal d’un sous-agent.
   - `integrations/hermes-omr-v2/overlay.py` : fabrique un dossier `--overlay` autonome (plugin + copie de `omr_v2/` + `config.yaml`) pour rejouer le banc Docker en mode `full`, `buffer-only` ou `delegation-only`, avec politique `balanced` ou `proactive` et prise en charge d’une route locale (`--local-base-url` / `--local-model`).
 
+## Seuil du tampon : mesure du 31/12
+
+Sur ces essais, **2 500 caractères gagne face à 5 000** : 4,161764 $ contre 4,844350 $ de coût API estimé (-14,1 %), avec 185 contre 179 requêtes et aucun tour raté (156/156 sur 12 essais : 78/78 par seuil). Les montants sont des équivalents API, pas une facture d'abonnement.
+
+| Dépôt | Seuil | Coût API estimé (3 essais) | Requêtes | Tours ratés |
+|---|---:|---:|---:|---:|
+| `tornado` | 2 500 | 3,055817 $ | 114 | 0 |
+| `more-itertools` | 2 500 | 1,105947 $ | 71 | 0 |
+| `tornado` | 5 000 | 3,682692 $ | 112 | 0 |
+| `more-itertools` | 5 000 | 1,161658 $ | 67 | 0 |
+
+Hermes Docker, `claude-opus-5-6` en effort `medium`, mise de côté seule, trois séries par seuil et dépôt ; scénario figé au commit `340db35` avant les essais comptés. Le pilote, exclu, comportait deux divergences d'attentes dues à des consignes ambiguës, clarifiées avant la mesure. Échantillon modeste, deux scénarios et un seul modèle : ce résultat ne généralise pas à tous les usages. Les valeurs par défaut livrées et les réglages locaux restent inchangés. [Données et méthode](../results/hermes-mirror/2026-12-31__buffer-threshold/).
+
 ## 2. Confirmation du 28/12 : version 0.2.1, 3 séries, un vrai dépôt
 
 La 0.3.0, sortie pendant la mesure, ne change que l'onglet : le code de mise de côté est identique.

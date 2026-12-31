@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "benchmark": "hermes-mirror",
+  "campaign": "buffer-threshold",
+  "date": "2026-12-31",
+  "title": "Seuil du tampon : 2 500 contre 5 000 caractères",
+  "question": "Quel seuil coûte le moins sur deux conversations de développement en dépôt réel ?",
+  "verdict": "Sur ces 12 essais, 2 500 coûte 4,161764 $ contre 4,844350 $ pour 5 000, sans tour raté.",
+  "method": "Banc Docker bench/hermes-mirror, mise de côté seule, trois séries par seuil et par dépôt ; scénario et contrôles figés au commit 340db35 avant les essais comptés. Vérification des réponses par attentes et des correctifs par tests cachés. Le pilote préalable, hors de ces 12 essais, avait deux divergences d'attentes dues à des consignes ambiguës, clarifiées avant les essais comptés.",
+  "limits": [
+    "Deux scénarios, trois séries par bras et dépôt et un seul modèle : échantillon modeste, non représentatif de tous les usages.",
+    "Coûts estimés aux tarifs publics de l'API Claude ; l'exécution utilise un abonnement et ces chiffres ne sont pas une facture.",
+    "Le pilote préalable est exclu de la comparaison ; ses essais ne figurent pas dans le répertoire des 12 essais comptés."
+  ],
+  "missing": [],
+  "task_set": {
+    "count": 2,
+    "source": "bench/hermes-mirror/conversations.json au commit 340db35",
+    "selection": "Deux dépôts publics : tornado (14 tours) et more-itertools (12 tours), trois séries chacun par seuil."
+  },
+  "arms": {
+    "buffer2500": "Mise de côté seule, seuil général de 2 500 caractères.",
+    "buffer5000": "Mise de côté seule, seuil général de 5 000 caractères."
+  },
+  "versions": {
+    "client": "Hermes Agent v1.1.1",
+    "gateway": null,
+    "harness": "bench/hermes-mirror/bench.py, scénario 340db35",
+    "decider": null
+  },
+  "prices_usd_per_million": {
+    "claude-opus-5-6": {
+      "input": 4.0,
+      "cache_read": 0.2,
+      "cache_write": 8.0,
+      "output": 20.0,
+      "note": "Écriture cache 1 h ; 5 $/M pour 5 min selon cache_write_by_ttl."
+    }
+  },
+  "cost_source": "Usage relevé par Hermes et valorisé aux tarifs publics API Claude selon la durée du cache ; coût estimé et arrondi par essai.",
+  "quota": null,
+  "details_fields": {
+    "turns": "Nombre de tours exécutés.",
+    "turns_passed": "Nombre de tours ayant réussi leurs contrôles.",
+    "fix_passed": "Réussite des tests cachés du correctif.",
+    "tools": "Nombre d'appels d'outils.",
+    "buffered": "Résultats d'outils remplacés par un aperçu.",
+    "rereads": "Appels à omr_buffer_query.",
+    "peak_context_tokens": "Pic de tokens de contexte par appel.",
+    "cache_hit_ratio": "Part de l'entrée totale relue depuis le cache.",
+    "per_turn": "Métriques par tour : type, réussite, requêtes, outils, tokens, coût et durée."
+  },
+  "published": [
+    {"doc":"docs/omr-v2-hermes.md","text":"| `tornado` | 2 500 | 3,055817 $ | 114 | 0 |","where":{"arm":"buffer2500","task":"tornado"},"view":"final","values":{"usd":"3.055817","requests":"114"}},
+    {"doc":"docs/omr-v2-hermes.md","text":"| `more-itertools` | 2 500 | 1,105947 $ | 71 | 0 |","where":{"arm":"buffer2500","task":"more-itertools"},"view":"final","values":{"usd":"1.105947","requests":"71"}},
+    {"doc":"docs/omr-v2-hermes.md","text":"| `tornado` | 5 000 | 3,682692 $ | 112 | 0 |","where":{"arm":"buffer5000","task":"tornado"},"view":"final","values":{"usd":"3.682692","requests":"112"}},
+    {"doc":"docs/omr-v2-hermes.md","text":"| `more-itertools` | 5 000 | 1,161658 $ | 67 | 0 |","where":{"arm":"buffer5000","task":"more-itertools"},"view":"final","values":{"usd":"1.161658","requests":"67"}},
+    {"doc":"docs/omr-v2-hermes.md","text":"Sur ces essais, **2 500 caractères gagne face à 5 000** : 4,161764 $ contre 4,844350 $ de coût API estimé (-14,1 %), avec 185 contre 179 requêtes et aucun tour raté (156/156 sur 12 essais : 78/78 par seuil). Les montants sont des équivalents API, pas une facture d'abonnement.","where":{"arm":"buffer2500"},"view":"final","values":{"usd":"4.161764","requests":"185"}},
+    {"doc":"docs/omr-v2-hermes.md","text":"Sur ces essais, **2 500 caractères gagne face à 5 000** : 4,161764 $ contre 4,844350 $ de coût API estimé (-14,1 %), avec 185 contre 179 requêtes et aucun tour raté (156/156 sur 12 essais : 78/78 par seuil). Les montants sont des équivalents API, pas une facture d'abonnement.","where":{"arm":"buffer5000"},"view":"final","values":{"usd":"4.844350","requests":"179"}}
+  ]
+}

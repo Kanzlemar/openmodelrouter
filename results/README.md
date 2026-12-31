@@ -86,6 +86,7 @@ Les tâches changent d'une campagne à l'autre : ce tableau décrit les données
 | [2026-12-25 · baseline](hermes-mirror/2026-12-25__baseline/) | 3 conversations longues synthétiques de 12 tours : bras témoin Opus seul | `baseline` | 3 (3) |
 | [2026-12-25 · omr-v2](hermes-mirror/2026-12-25__omr-v2/) | OMR v2 natif Hermes (tampon pré-injection + délégation Haiku) sur les 3 conversations longues | `omr-v2`, `omr-v2-delegate` | 6 (6) |
 | [2026-12-28 · buffer-confirm](hermes-mirror/2026-12-28__buffer-confirm/) | Mise de côté OMR v2 0.2.1 : 3 séries, 3 conversations inventées et 1 sur un vrai dépôt | `baseline`, `buffer-only` | 26 (24) |
+| [2026-12-31 · buffer-threshold](hermes-mirror/2026-12-31__buffer-threshold/) | Seuil de mise de côté : 2 500 ou 5 000 caractères, sur deux vrais dépôts | `buffer2500`, `buffer5000` | 12 (12) |
 
 ### SWE-bench en conversation de 7 messages
 
