@@ -69,9 +69,11 @@ def configure(config):
                 raise ValueError('unsupported effort')
             continue
         url = urlsplit(route['url'])
-        if url.scheme not in ('http', 'https') or not url.hostname or url.username or url.password or url.query or url.fragment:
-            raise ValueError('invalid route URL')
-        if native and (route['url'] != 'https://chatgpt.com/backend-api/codex' or route.get('protocol') != 'responses'):
+        if 'protocol' not in route:
+            raise ValueError(f'missing protocol in {name}')
+        protocols = route['protocol'] if isinstance(route['protocol'], list) else [route['protocol']]
+        if not protocols or any(x not in PATHS.values() for x in protocols):
+            raise ValueError(f'invalid protocol in {name}')
             raise ValueError('invalid native route')
         if not native and url.path not in (*PATHS, '/v1'):
             raise ValueError('URL must end with /v1 or a supported endpoint')
