@@ -67,3 +67,15 @@ On 20 short Claude Code tasks over two runs, Opus, OMR and the Haiku-only contro
 [Codex CLI](docs/codex-desktop.md) · [Hermes](USE-WITH-HERMES.md) · [Claude Code](docs/claude-code.md) · [OpenCode and Goose](docs/harbor.md) · [Decision-only Hermes integration](integrations/hermes-omr-decide/)
 
 The gateway supports `/v1/chat/completions`, `/v1/responses` and `/v1/messages`; the backend must support the requested protocol. There is no silent fallback or automatic retry. See [the gateway guide](GATEWAY-GUIDE.md) for setup, receipt semantics, cost reporting and offline checks, and [public history](PUBLIC-HISTORY.md) for the repository's origin.
+
+## Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=Zacaria/openmodelrouter)](https://github.com/Zacaria/openmodelrouter/graphs/contributors)
+
+## Releases
+
+Publish GitHub releases with generated release notes:
+
+```sh
+gh release create <tag> --generate-notes
+```
